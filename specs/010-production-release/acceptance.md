@@ -55,3 +55,7 @@
 ## 证据
 
 本地证据目录 `.cache/kbase-go/production-release-7d9698e4/`，数据库备份和运行凭据均在忽略目录中。另有 `production-before-baseline.log`、`production-candidate-baseline.log`、`production-candidate-integration.log`、`production-model-tests.log`、`production-mixed-release.log`、`production-rollout.log` 和正式回归日志位于 `.cache/kbase-go/`。正式及候选 UI 截图保存在本地证据目录。
+
+## Git 交付
+
+正式发布源码提交 `9415d353fef1d744a6e220a69392d04a857bade5` 已推送到 `nhz94259/kbase` 的 `main` 分支，远端引用已核对一致。此验收记录随后作为文档更新提交。
