@@ -55,6 +55,7 @@ import { Overview } from './documents/document-list';
 import { EvaluationPage } from './evaluation/evaluation';
 import { IndexTasksPage } from './ingestion/index-tasks';
 import { LibrarySpace } from './libraries/library-space';
+import { DocumentHistoryPage } from './documents/document-history';
 import { MembersPage } from './teams/members';
 import { FeaturePage, type FeatureMode } from './features/features';
 import { canEdit, useWorkspace } from './shared/model';
@@ -62,6 +63,7 @@ import { canEdit, useWorkspace } from './shared/model';
 enum View {
   Overview = 'overview',
   Documents = 'documents',
+  History = 'history',
   Import = 'import',
   Members = 'members',
   LibraryMembers = 'library-members',
@@ -104,6 +106,7 @@ const Navigation = [
 ];
 const LibraryViews = [
   View.Documents,
+  View.History,
   View.Import,
   View.LibraryMembers,
   View.LibraryManage,
@@ -300,6 +303,13 @@ export default function KnowledgeWorkspace() {
   }
   function handleOpenDocument(documentId: string) {
     if (library) navigate(View.Documents, library.id, documentId);
+  }
+  function handleHistory(documentId: string) {
+    if (library) navigate(View.History, library.id, documentId);
+  }
+  function closeHistory() {
+    if (library)
+      navigate(View.Documents, library.id, params.get('document') || undefined);
   }
   function handleImport() {
     if (library) navigate(View.Import, library.id);
@@ -722,28 +732,38 @@ export default function KnowledgeWorkspace() {
           )}
         >
           {!loading && !error && team && library && inLibrary ? (
-            <LibrarySpace
-              key={library.id}
-              library={library}
-              team={team}
-              mode={
-                view === View.Import
-                  ? 'import'
-                  : view === View.LibraryMembers
-                    ? 'members'
-                    : view === View.LibraryManage
-                      ? 'manage'
-                      : 'documents'
-              }
-              selectedDocumentId={params.get('document') || ''}
-              onOverview={handleDocuments}
-              onCompilation={handleLibraryCompilation}
-              onLibraries={handleOverview}
-              onManage={handleLibraryManage}
-              onMembers={handleLibraryMembers}
-              onImport={handleImport}
-              onOpenDocument={handleOpenDocument}
-            />
+            view === View.History ? (
+              <DocumentHistoryPage
+                key={params.get('document')}
+                library={library}
+                documentId={params.get('document') || ''}
+                onBack={closeHistory}
+              />
+            ) : (
+              <LibrarySpace
+                key={library.id}
+                library={library}
+                team={team}
+                mode={
+                  view === View.Import
+                    ? 'import'
+                    : view === View.LibraryMembers
+                      ? 'members'
+                      : view === View.LibraryManage
+                        ? 'manage'
+                        : 'documents'
+                }
+                selectedDocumentId={params.get('document') || ''}
+                onOverview={handleDocuments}
+                onCompilation={handleLibraryCompilation}
+                onHistory={handleHistory}
+                onLibraries={handleOverview}
+                onManage={handleLibraryManage}
+                onMembers={handleLibraryMembers}
+                onImport={handleImport}
+                onOpenDocument={handleOpenDocument}
+              />
+            )
           ) : (
             <div className="mx-auto flex max-w-[1600px] min-w-0 flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
               {loading && (

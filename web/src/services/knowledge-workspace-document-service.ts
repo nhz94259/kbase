@@ -399,3 +399,96 @@ export async function likeWorkspaceDocument(
   );
   return unwrap(response.data, '点赞操作失败。');
 }
+
+export interface WorkspaceDocumentRevision {
+  revision: number;
+  name: string;
+  size: number;
+  mime_type: string;
+  updated_at: string | null;
+  operator_name: string | null;
+  update_source: string;
+  published: boolean;
+  label: string;
+  text_editable: boolean;
+}
+
+export interface WorkspaceDocumentHistory {
+  current_revision: number;
+  records: WorkspaceDocumentRevision[];
+}
+
+export interface WorkspaceDocumentRevisionDetail extends WorkspaceDocumentRevision {
+  content?: string;
+}
+
+function historyPath(libraryId: string, documentId: string, revision?: number) {
+  return `/api/v1/datasets/${encodeURIComponent(libraryId)}/documents/${encodeURIComponent(documentId)}/history${revision === undefined ? '' : `/${revision}`}`;
+}
+
+export async function listDocumentHistory(
+  teamId: string,
+  libraryId: string,
+  documentId: string,
+) {
+  const response = await request.get<ApiResult<WorkspaceDocumentHistory>>(
+    historyPath(libraryId, documentId),
+    teamConfig(teamId),
+  );
+  return unwrap(response.data, '无法加载历史记录');
+}
+
+export async function readDocumentRevision(
+  teamId: string,
+  libraryId: string,
+  documentId: string,
+  revision: number,
+) {
+  const response = await request.get<
+    ApiResult<WorkspaceDocumentRevisionDetail>
+  >(historyPath(libraryId, documentId, revision), teamConfig(teamId));
+  return unwrap(response.data, '无法读取历史版本');
+}
+
+export async function downloadDocumentRevision(
+  teamId: string,
+  libraryId: string,
+  documentId: string,
+  revision: number,
+) {
+  const response = await request.get<Blob>(
+    historyPath(libraryId, documentId, revision) + '/download',
+    { ...teamConfig(teamId), responseType: 'blob' },
+  );
+  return response.data;
+}
+
+export async function labelDocumentRevision(
+  teamId: string,
+  libraryId: string,
+  documentId: string,
+  revision: number,
+  label: string,
+) {
+  const response = await request.patch<ApiResult<WorkspaceDocumentRevision>>(
+    historyPath(libraryId, documentId, revision),
+    { label },
+    teamConfig(teamId),
+  );
+  return unwrap(response.data, '无法保存版本');
+}
+
+export async function restoreDocumentRevision(
+  teamId: string,
+  libraryId: string,
+  documentId: string,
+  revision: number,
+  currentRevision: number,
+) {
+  const response = await request.post<ApiResult<IDocumentInfo>>(
+    historyPath(libraryId, documentId, revision) + '/restore',
+    { current_revision: currentRevision },
+    teamConfig(teamId),
+  );
+  return unwrap(response.data, '无法恢复历史记录');
+}

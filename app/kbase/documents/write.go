@@ -379,22 +379,11 @@ func (s *Service) SaveRevision(ctx context.Context, user, team, libraryID, docum
 		// Capture the created path even if a later SQL operation fails.
 		now := core.Now()
 		queued := strings.TrimSpace(content) != ""
-		if !queued {
-			if _, err = tx.Exec(ctx, "DELETE FROM chunks WHERE document_id=$1", id); err != nil {
-				return err
-			}
-			if _, err = tx.Exec(ctx, "DELETE FROM images WHERE document_id=$1", id); err != nil {
-				return err
-			}
-			if _, err = tx.Exec(ctx, "UPDATE documents SET chunk_count=0,image_count=0,published_revision=NULL,published_name=NULL WHERE id=$1", id); err != nil {
-				return err
-			}
-		}
 		if _, err = tx.Exec(ctx, "UPDATE documents SET name=$1,size=$2,source_path=$3,sha256=$4,revision=revision+1,updated_at=$5,content_updated_at=$5,content_updated_by=$7,content_update_source='user' WHERE id=$6", name, size, source, digest, now, id, user); err != nil {
 			os.Remove(filepath.Join(dir, source))
 			return err
 		}
-		if err = ingestion.Reset(ctx, tx, id.(string), queued); err != nil {
+		if err = resetContentIndex(ctx, tx, id.(string), queued); err != nil {
 			os.Remove(filepath.Join(dir, source))
 			return err
 		}
@@ -410,6 +399,21 @@ func (s *Service) SaveRevision(ctx context.Context, user, team, libraryID, docum
 	keep = err == nil
 	return result, err
 }
+func resetContentIndex(ctx context.Context, tx pgx.Tx, id string, queued bool) error {
+	if !queued {
+		if _, err := tx.Exec(ctx, "DELETE FROM chunks WHERE document_id=$1", id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "DELETE FROM images WHERE document_id=$1", id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "UPDATE documents SET chunk_count=0,image_count=0,published_revision=NULL,published_name=NULL WHERE id=$1", id); err != nil {
+			return err
+		}
+	}
+	return ingestion.Reset(ctx, tx, id, queued)
+}
+
 func (s *Service) createGroup(r *core.Request) (any, error) {
 	u, err := core.CurrentUser(r)
 	if err != nil {

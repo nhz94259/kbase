@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { IDocumentInfo } from '@/interfaces/database/document';
 import {
   downloadWorkspaceDocument,
+  downloadDocumentRevision,
   documentRequestError,
 } from '@/services/knowledge-workspace-document-service';
 import { decodeBlobText } from '@/utils/file-util';
@@ -27,7 +28,9 @@ const TextExtensions = ['txt', 'md', 'markdown', 'json'];
 const ImageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'];
 const TableExtensions = ['csv', 'tsv', 'xlsx'];
 
-export function supportsOriginalPreview(document: IDocumentInfo) {
+export function supportsOriginalPreview(
+  document: Pick<IDocumentInfo, 'size' | 'suffix'>,
+) {
   return (
     document.size <= MaxInlineBytes &&
     [
@@ -312,11 +315,13 @@ export function DocumentFilePreview({
   document,
   userId,
   onIndex,
+  revision,
 }: {
   library: Library;
-  document: IDocumentInfo;
+  document: Pick<IDocumentInfo, 'id' | 'name' | 'suffix' | 'update_date'>;
   userId: string;
-  onIndex: () => void;
+  onIndex?: () => void;
+  revision?: number;
 }) {
   const content = useQuery({
     queryKey: [
@@ -325,15 +330,23 @@ export function DocumentFilePreview({
       library.teamId,
       library.id,
       document.id,
-      document.update_date,
+      revision ?? document.update_date,
+      revision !== undefined,
     ],
     queryFn: async () =>
       readFile(
-        await downloadWorkspaceDocument(
-          library.teamId,
-          library.id,
-          document.id,
-        ),
+        revision === undefined
+          ? await downloadWorkspaceDocument(
+              library.teamId,
+              library.id,
+              document.id,
+            )
+          : await downloadDocumentRevision(
+              library.teamId,
+              library.id,
+              document.id,
+              revision,
+            ),
         document.suffix.toLowerCase(),
       ),
     retry: false,
@@ -348,9 +361,11 @@ export function DocumentFilePreview({
         title={w('无法预览原文')}
         description={documentRequestError(content.error)}
         action={
-          <Button variant="outline" onClick={onIndex}>
-            {w('查看召回片段') + ' '}
-          </Button>
+          onIndex && (
+            <Button variant="outline" onClick={onIndex}>
+              {w('查看召回片段') + ' '}
+            </Button>
+          )
         }
       />
     );

@@ -41,6 +41,7 @@ import {
   Pencil,
   FolderPlus,
   Home,
+  History,
   ListTree,
   LockKeyhole,
   KeyRound,
@@ -143,6 +144,7 @@ function DirectoryContextMenu({
   onAction,
   onImport,
   onCompilation,
+  onHistory,
   editable,
   downloading,
   onDownload,
@@ -153,6 +155,7 @@ function DirectoryContextMenu({
   onAction: (action: DirectoryAction) => void;
   onImport: () => void;
   onCompilation: (id: string) => void;
+  onHistory: (id: string) => void;
   editable: boolean;
   downloading: boolean;
   onDownload: (file: { id: string; name: string }) => void;
@@ -187,6 +190,12 @@ function DirectoryContextMenu({
     if (menu?.target.file) {
       restoreFocus.current = false;
       onCompilation(menu.target.file.id);
+    }
+  }
+  function openHistory() {
+    if (menu?.target.file) {
+      restoreFocus.current = false;
+      onHistory(menu.target.file.id);
     }
   }
   function handleOpenChange(open: boolean) {
@@ -258,6 +267,10 @@ function DirectoryContextMenu({
         )}
         {menu?.target.file && (
           <>
+            <DropdownMenuItem justifyBetween={false} onSelect={openHistory}>
+              <History />
+              {w('查看历史版本')}
+            </DropdownMenuItem>
             <DropdownMenuItem justifyBetween={false} onSelect={openCompilation}>
               <Network />
               {w('查看编译结果')}
@@ -290,6 +303,7 @@ export function LibrarySpace({
   selectedDocumentId,
   onOverview,
   onCompilation,
+  onHistory,
   onLibraries,
   onManage,
   onMembers,
@@ -301,6 +315,7 @@ export function LibrarySpace({
   mode: 'documents' | 'import' | 'members' | 'manage';
   selectedDocumentId: string;
   onOverview: () => void;
+  onHistory: (id: string) => void;
   onCompilation: (id: string) => void;
   onLibraries: () => void;
   onManage: () => void;
@@ -524,6 +539,9 @@ export function LibrarySpace({
   }
   function navigateCompilation(id: string) {
     if (leaveEditor()) onCompilation(id);
+  }
+  function navigateHistory(id: string) {
+    if (leaveEditor()) onHistory(id);
   }
   function openTokens() {
     setShowTokens(true);
@@ -1108,6 +1126,7 @@ export function LibrarySpace({
         onAction={openDirectoryAction}
         onImport={navigateImport}
         onCompilation={navigateCompilation}
+        onHistory={navigateHistory}
         editable={editable}
         downloading={download.isPending}
         onDownload={download.mutate}

@@ -149,11 +149,25 @@ func (s *Service) join(ctx context.Context, p *peer) (core.Row, core.Row, error)
 	})
 	return state, people, err
 }
+func requireLease(ctx context.Context, tx pgx.Tx, p *peer) error {
+	row, err := core.One(ctx, tx, "SELECT 1 FROM collaboration_presence WHERE peer_id=$1 AND document_id=$2 AND expires_at>$3", p.ID, p.Doc, ingestion.Epoch())
+	if err != nil {
+		return err
+	}
+	if row == nil {
+		return core.Fail(409, "协同连接已过期")
+	}
+	return nil
+}
+
 func (s *Service) apply(ctx context.Context, p *peer, update []byte) (string, error) {
 	var vector string
 	err := s.App.Tx(ctx, true, func(tx pgx.Tx) error {
 		_, row, err := authorize(ctx, tx, p)
 		if err != nil {
+			return err
+		}
+		if err := requireLease(ctx, tx, p); err != nil {
 			return err
 		}
 		d, err := s.load(ctx, tx, row)
@@ -192,6 +206,9 @@ func (s *Service) publish(ctx context.Context, p *peer) (core.Row, error) {
 	err := s.App.Tx(ctx, false, func(tx pgx.Tx) error {
 		_, row, err := authorize(ctx, tx, p)
 		if err != nil {
+			return err
+		}
+		if err := requireLease(ctx, tx, p); err != nil {
 			return err
 		}
 		d, err := s.load(ctx, tx, row)

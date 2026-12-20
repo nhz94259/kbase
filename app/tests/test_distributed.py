@@ -106,14 +106,16 @@ def test_global_capacity_priority_expiry_and_pacing(cluster):
     pacer2.wait(2)
     assert time.monotonic() - start >= 0.025
 
-@pytest.mark.parametrize("workspace_version", [12, 13])
+@pytest.mark.parametrize("workspace_version", [12, 13, 14])
 def test_internal_model_role_credentials_and_identity(cluster, workspace_version):
     root, url, db = cluster
-    if workspace_version == 13:
+    if workspace_version >= 13:
         migration = Path(__file__).resolve().parents[1] / "kbase/core/schema_v13.sql"
         with db.transaction(write=True) as conn:
             conn.execute(migration.read_text())
-            conn.execute("UPDATE workspace_schema_version SET version=13")
+            if workspace_version == 14:
+                conn.execute(migration.with_name("schema_v14.sql").read_text())
+            conn.execute("UPDATE workspace_schema_version SET version=%s", (workspace_version,))
 
     class Embedding:
         name = "test-model"

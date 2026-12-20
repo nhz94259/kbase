@@ -6,7 +6,7 @@
 - Business modules and retrieval algorithms live in `app/kbase/`. The shared Go document parsers, knowledge compilation components, agent harness, MCP definitions and source connectors live in `internal/`.
 - `web/` is the React + TypeScript + Vite workspace. Read `web/AGENTS.md` before editing frontend files. The workspace route is `/knowledge-workspace`.
 - `app/knowledge_workspace/` contains the standalone Embedding and Rerank model APIs, provider adapters, shared model admission persistence, and the one-shot SQLite-to-PostgreSQL migration tool. All business requests use the Go application.
-- `app/deploy/compose.yaml` deploys the Go application with independently scalable model services, optional OpenAI-compatible Chat, PostgreSQL (workspace schema v13, with automatic v12 upgrade), shared files/images and Nginx.
+- `app/deploy/compose.yaml` deploys the Go application with independently scalable model services, optional OpenAI-compatible Chat, PostgreSQL (workspace schema v14, with automatic v12/v13 upgrade), shared files/images and Nginx.
 - Current architecture, API contracts and deployment instructions are under `docs/kbase/`. Migration and quality baselines are under `specs/007-go-kbase-migration/` and `specs/008-library-compilation-overview/`.
 
 ## Working rules

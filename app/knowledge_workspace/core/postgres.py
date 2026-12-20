@@ -105,9 +105,9 @@ class PostgresDatabase(schema.Database):
                         conn.execute(_ddl(statement.strip().rstrip(";")))
                 conn.execute("CREATE UNIQUE INDEX users_account_normalized ON users(lower(account))")
                 conn.execute("INSERT INTO workspace_schema_version(version) VALUES (%s)", (schema._SCHEMA_VERSION,))
-            # Go schema v13 extends documents; shared model admission tables are unchanged.
+            # Go schemas v13 and v14 extend documents; shared model admission tables are unchanged.
             # Keep creating v12 for the one-shot SQLite migration; Go owns the PostgreSQL upgrade.
-            elif row[0] not in (schema._SCHEMA_VERSION, 13):
+            elif row[0] not in (schema._SCHEMA_VERSION, 13, 14):
                 raise RuntimeError(f"Unsupported PostgreSQL workspace schema {row[0]}")
 
     @contextmanager

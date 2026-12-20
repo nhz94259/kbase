@@ -4,6 +4,87 @@ export const WorkspaceMessages: Record<
   string,
   readonly [string, string, string?]
 > = {
+  查看历史版本: ['View version history', '버전 기록 보기'],
+  历史记录: ['Version history', '버전 기록'],
+  时间未记录: ['Time not recorded', '시간 기록 없음'],
+  '版本 {{v0}}': ['Revision {{v0}}', '버전 {{v0}}'],
+  全部记录: ['All records', '전체 기록'],
+  仅显示已发布的历史记录: ['Show only published records', '게시된 기록만 보기'],
+  请选择历史记录: ['Choose a revision', '기록 선택'],
+  与: ['with', '와'],
+  对比: ['Compare', '비교'],
+  保存为版本: ['Save as version', '버전으로 저장'],
+  恢复此记录: ['Restore this revision', '이 기록 복원'],
+  确认恢复: ['Confirm restore', '복원 확인'],
+  版本名称: ['Version name', '버전 이름'],
+  '为这条历史记录填写一个便于查找的名称。': [
+    'Give this revision a name for easy reference.',
+    '이 기록을 쉽게 찾을 수 있도록 이름을 지정하세요.',
+  ],
+  '恢复将创建一个新的文档版本并重新更新索引。现有历史记录将保留，未发布的协同草稿将被替换。':
+    [
+      'Restoring creates a new revision and updates the index. Existing history is retained and unpublished collaborative drafts are replaced.',
+      '복원하면 새 버전을 만들고 인덱스를 갱신합니다. 기존 기록은 유지되며 게시되지 않은 공동 편집 초안은 교체됩니다.',
+    ],
+  '已恢复历史记录，索引将自动更新。': [
+    'Revision restored. The index will update automatically.',
+    '기록을 복원했습니다. 인덱스가 자동으로 갱신됩니다.',
+  ],
+  已保存为版本: ['Saved as version', '버전으로 저장됨'],
+  返回文档: ['Back to document', '문서로 돌아가기'],
+  空白文档: ['Empty document', '빈 문서'],
+  '下载该版本原文件查看完整内容。': [
+    'Download the original file for the complete content.',
+    '전체 내용을 보려면 이 버전의 원본 파일을 다운로드하세요.',
+  ],
+  '此格式支持版本信息对比，可下载原文件查看内容。': [
+    'Compare file metadata for this format and download the originals to inspect their contents.',
+    '이 형식은 파일 정보를 비교할 수 있습니다. 내용을 보려면 원본 파일을 다운로드하세요.',
+  ],
+  '内容较多，暂无法生成差异': [
+    'The revisions are too large to compare',
+    '내용이 너무 많아 비교할 수 없습니다',
+  ],
+  '请分别打开两个版本查看正文。': [
+    'Open the two revisions separately to view their contents.',
+    '두 버전을 각각 열어 내용을 확인하세요.',
+  ],
+  '两个版本的正文相同。': [
+    'The content of both revisions is identical.',
+    '두 버전의 본문이 같습니다.',
+  ],
+  新增内容: ['Added content', '추가된 내용'],
+  删除内容: ['Removed content', '삭제된 내용'],
+  无法加载历史记录: [
+    'Could not load version history',
+    '버전 기록을 불러올 수 없습니다',
+  ],
+  无法读取历史版本: [
+    'Could not read this revision',
+    '이 버전을 읽을 수 없습니다',
+  ],
+  暂无历史记录: ['No version history', '버전 기록이 없습니다'],
+  无法保存版本: ['Could not save named version', '버전을 저장할 수 없습니다'],
+  无法恢复历史记录: ['Could not restore revision', '기록을 복원할 수 없습니다'],
+  历史版本无效: ['Invalid revision', '잘못된 버전'],
+  历史版本不存在: ['Revision not found', '버전이 없습니다'],
+  版本名称不能为空且不能超过120个字符: [
+    'Version name must be between 1 and 120 characters',
+    '버전 이름은 1~120자여야 합니다',
+  ],
+  当前文档版本无效: ['Invalid current revision', '잘못된 현재 버전'],
+  '文档已被更新，请刷新历史记录后重试': [
+    'The document has changed. Refresh version history and retry.',
+    '문서가 변경되었습니다. 기록을 새로고침한 후 다시 시도하세요.',
+  ],
+  该记录已是当前版本: [
+    'This is already the current revision',
+    '이미 현재 버전입니다',
+  ],
+  '文档正在协同编辑，请结束编辑后恢复': [
+    'Collaboration is active. Close the editor before restoring.',
+    '공동 편집 중입니다. 편집을 종료한 후 복원하세요.',
+  ],
   'Agent 工作流': ['Agent workflows', '에이전트 워크플로'],
   'MCP 协议调用失败': ['MCP protocol request failed', 'MCP 프로토콜 요청 실패'],
   'MCP 服务': ['MCP service', 'MCP 서비스'],

@@ -43,7 +43,10 @@ var schemaSQL string
 //go:embed schema_v13.sql
 var schemaV13SQL string
 
-const schemaVersion = 13
+//go:embed schema_v14.sql
+var schemaV14SQL string
+
+const schemaVersion = 14
 
 func Open(ctx context.Context, url, dataDir string) (*App, error) {
 	if url == "" || dataDir == "" {
@@ -86,6 +89,15 @@ func Open(ctx context.Context, url, dataDir string) (*App, error) {
 		}
 		if version == 12 {
 			if _, err = tx.Exec(ctx, schemaV13SQL); err != nil {
+				return err
+			}
+			if _, err = tx.Exec(ctx, "UPDATE workspace_schema_version SET version=13"); err != nil {
+				return err
+			}
+			version = 13
+		}
+		if version == 13 {
+			if _, err = tx.Exec(ctx, schemaV14SQL); err != nil {
 				return err
 			}
 			if _, err = tx.Exec(ctx, "UPDATE workspace_schema_version SET version=$1", schemaVersion); err != nil {

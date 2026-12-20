@@ -39,6 +39,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	s.registerDiscussion(mux)
 	s.registerWrites(mux)
 	s.registerDirectory(mux)
+	s.registerHistory(mux)
 }
 func access(r *core.Request, tx pgx.Tx, u core.User, write bool) (core.Row, error) {
 	team := r.Header.Get("X-Knowledge-Workspace-Team")
@@ -248,6 +249,10 @@ func resource(dir, filename string) (*os.File, error) {
 	root, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, err
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, core.Fail(404, "资源不存在")
 	}
 	name, err := filepath.EvalSymlinks(filepath.Join(root, filename))
 	if err != nil {
