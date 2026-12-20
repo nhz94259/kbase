@@ -34,6 +34,13 @@ export interface IDocumentInfo {
   dataset_id: string;
   user_id?: string;
   location: string;
+  parent_path?: string;
+  authored?: boolean;
+  text_editable?: boolean;
+  revision?: number;
+  published_revision?: number | null;
+  retry_count?: number;
+  retry_at?: number;
   name: string;
   parser_config: IParserConfig;
   // parser_id: string;
@@ -70,6 +77,7 @@ export interface IDocumentInfo {
   meta_fields?: Record<string, any>;
   chunk_method: string;
   chunk_count: number;
+  image_count?: number;
   operator_permission?: number;
 }
 

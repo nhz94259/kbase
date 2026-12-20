@@ -93,7 +93,7 @@ func (d *DatasetService) CreateDataset(ctx context.Context, req *service.CreateD
 	if err != nil || tenant == nil {
 		return nil, common.CodeDataError, errors.New("tenant not found")
 	}
-	if err := permission.NewDatabaseChecker(dao.DB).CheckTenant(ctx, tenantID, permission.TenantMember); err != nil {
+	if err := permission.NewDatabaseChecker(dao.DB).CheckTenant(ctx, tenantID, permission.TenantEditor); err != nil {
 		code, permissionErr := permissionresponse.Normalize(err)
 		return nil, code, permissionErr
 	}
@@ -330,6 +330,7 @@ func (d *DatasetService) CreateDataset(ctx context.Context, req *service.CreateD
 		ID:                kbID,
 		PipelineVersionID: pipelineVersionID,
 		Name:              name,
+		Description:       req.Description,
 		UserID:            userID,
 		TenantID:          tenantID,
 		CreatedBy:         userID,

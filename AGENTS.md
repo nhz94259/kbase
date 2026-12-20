@@ -1,5 +1,22 @@
 # RAGFlow Instructions
 
+## Knowledge recall product
+
+The confirmed knowledge recall workspace is an independently deployable Python product with a distributed runtime. Its backend entrypoint is
+`backend/knowledge_workspace/app.py` (FastAPI), its web entry is `web/src/routes.workspace.tsx`,
+and `specs/002-python-knowledge-recall-service/` defines its product scope. Distributed application deployment is specified in
+`specs/005-unified-application-service/` and described in `docs/kbase/distributed-deployment.md`.
+Use the unified application role `app`, PostgreSQL and independent embedding and rerank model services for production; the SQLite local entrypoint remains for development/tests. Build the workspace UI with `npm run build:workspace`; the
+Python server serves that bundle when it is present. The Python modules are organized by feature
+under `backend/knowledge_workspace/`. See `docs/kbase/README.md` for the model provider contracts,
+algorithms and public query API. The Python product owns its metadata, uploads,
+parsing, vectorization, retrieval, reranking, and permissions. Preserve the established retrieval
+behavior during structural refactors. Verify changes against the existing retrieval evaluation
+baseline, including ranked hits and model scores, before declaring the refactor complete.
+
+The Go-specific instructions below apply to the preserved upstream RAGFlow implementation. The
+knowledge recall product has its own Python service tests and does not call the Go runtime.
+
 Use this file as the local operating guide for the current codebase. Prefer the code and the current AGENTS.md over any older convention or remembered project shape.
 
 ## Core Stance

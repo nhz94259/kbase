@@ -69,7 +69,10 @@ export const supportedLanguages = supportedLanguageCodes.map((code) => {
 });
 
 export const DEFAULT_LANGUAGE_CODE =
-  import.meta.env.VITE_DEFAULT_LANGUAGE_CODE || LanguageAbbreviation.En;
+  import.meta.env.MODE === 'workspace'
+    ? LanguageAbbreviation.Zh
+    : import.meta.env.VITE_DEFAULT_LANGUAGE_CODE || LanguageAbbreviation.En;
+export const WorkspaceLanguageStorageKey = 'kbase-language';
 
 // Enterprise customization overlays: the enterprise repository carries real
 // implementations under `web/src/ee/locales/`; upstream ships no-op stubs
@@ -108,7 +111,7 @@ const resources = {
 const updateDocumentLocale = (lng: string) => {
   document.documentElement.lang = lng;
   document.documentElement.dir = 'ltr';
-  dayjs.locale(lng === 'zh' ? 'zh-cn' : lng);
+  dayjs.locale(lng === LanguageAbbreviation.Zh ? 'zh-cn' : lng);
 };
 
 i18n
@@ -182,6 +185,15 @@ export const changeLanguageAsync = async (
 };
 
 export const initLanguage = async (): Promise<void> => {
+  if (import.meta.env.MODE === 'workspace') {
+    const saved = localStorage.getItem(WorkspaceLanguageStorageKey);
+    const language =
+      saved === LanguageAbbreviation.En || saved === LanguageAbbreviation.Ko
+        ? saved
+        : LanguageAbbreviation.Zh;
+    await changeLanguageAsync(language, { persist: false });
+    return;
+  }
   const currentLng = storage.getLanguage() || DEFAULT_LANGUAGE_CODE;
 
   await changeLanguageAsync(currentLng);

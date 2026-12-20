@@ -143,6 +143,7 @@ type TenantRequirement string
 
 const (
 	TenantMember       TenantRequirement = "member"
+	TenantEditor       TenantRequirement = "editor"
 	TenantNormalMember TenantRequirement = "normal_member"
 	TenantAdmin        TenantRequirement = "admin"
 	TenantOwner        TenantRequirement = "owner"
@@ -155,6 +156,7 @@ const (
 	RoleOwner  TenantRole = "owner"
 	RoleAdmin  TenantRole = "admin"
 	RoleNormal TenantRole = "normal"
+	RoleReader TenantRole = "reader"
 )
 
 // Membership is the normalized active membership fact returned by Source.
@@ -189,6 +191,9 @@ type Resource struct {
 	OwnerUserID       string
 	Visibility        Visibility
 	TenantRequirement TenantRequirement
+	// RequireMembership keeps named-team resources scoped to active members
+	// even when their creator would otherwise qualify as the resource owner.
+	RequireMembership bool
 	OwnerOperations   []Operation
 	// TenantOperations overrides OwnerOperations for tenant members when set.
 	TenantOperations []Operation

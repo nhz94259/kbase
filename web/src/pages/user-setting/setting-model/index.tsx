@@ -25,6 +25,7 @@ import {
 import { IProviderInstance } from '@/interfaces/database/llm';
 import { Plus } from 'lucide-react';
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { InstanceSavePayload } from './instance-card/interface';
 import { ProviderInstanceCard } from './instance-card/provider-instance-card';
 import { ProviderHeaderBar } from './layout/provider-header-bar';
@@ -55,6 +56,9 @@ import SystemSetting from './layout/system-setting';
  */
 const SettingModelV2: FC = () => {
   const { t: tSetting } = useTranslate('setting');
+  const [searchParams] = useSearchParams();
+  const workspaceTeam = searchParams.get('workspace_team');
+  const workspaceName = searchParams.get('workspace_name') || '已选团队';
   const [activeSelection, setActiveSelection] =
     useState<SidebarSelection>('default');
   // Stack of draft-instance identifiers, rendered as `ProviderInstanceCard`
@@ -173,6 +177,19 @@ const SettingModelV2: FC = () => {
         <Sidebar selection={activeSelection} onSelect={setActiveSelection} />
       </section>
       <section className="flex-1 flex flex-col overflow-hidden">
+        {workspaceTeam && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-button bg-bg-card px-5 py-3 text-sm">
+            <p className="min-w-0 break-all">
+              正在配置团队模型 · {workspaceName}
+            </p>
+            <Link
+              to="/knowledge-workspace"
+              className="shrink-0 text-accent-primary"
+            >
+              返回知识召回工作台
+            </Link>
+          </div>
+        )}
         {activeSelection === 'default' ? (
           <div className="flex-1 overflow-auto scrollbar-auto">
             <SystemSetting />

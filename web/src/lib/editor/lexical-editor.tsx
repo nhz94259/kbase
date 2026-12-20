@@ -32,13 +32,30 @@ import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
-import { $createParagraphNode, $getRoot } from 'lexical';
-import type { JSX } from 'react';
+import {
+  $createParagraphNode,
+  $createRangeSelection,
+  $getRoot,
+  $getSelection,
+  $isRangeSelection,
+  $setSelection,
+  COMMAND_PRIORITY_EDITOR,
+  REDO_COMMAND,
+  UNDO_COMMAND,
+} from 'lexical';
+import type { JSX, ReactNode } from 'react';
+import * as Y from 'yjs';
+import { diffChars } from 'diff';
+import { updateSharedText } from './shared-markdown';
 import { useEffect, useMemo, useRef } from 'react';
 
 import type { WikiPageType } from '@/utils/wiki-link-util';
 
 import ContentEditable from './content-editable';
+import CollaboratorCursors, {
+  type RemoteSelection,
+  type SelectionOffsets,
+} from './plugins/collaborator-cursors';
 import theme from './editor-theme';
 import {
   $convertFromEnhancedMarkdownString,
@@ -63,6 +80,12 @@ interface Props {
   onToggleSource?: () => void;
   showSource?: boolean;
   onWikiLinkClick?: (pageType: WikiPageType, slug: string) => void;
+  toolbar?: ReactNode;
+  toolbarPosition?: 'top' | 'bottom';
+  editorLabel?: string;
+  sharedMarkdown?: Y.Text;
+  remoteSelections?: RemoteSelection[];
+  onSelectionChange?: (selection: SelectionOffsets | null) => void;
 }
 
 function InitialContentPlugin({
@@ -155,6 +178,148 @@ function ChangeListener({
   return null;
 }
 
+function SharedMarkdownPlugin({
+  text,
+  transformers,
+}: {
+  text: Y.Text;
+  transformers: Transformer[];
+}) {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    const undo = new Y.UndoManager(text, { trackedOrigins: new Set([editor]) });
+    const unregisterUndo = editor.registerCommand(
+      UNDO_COMMAND,
+      () => {
+        undo.undo();
+        return true;
+      },
+      COMMAND_PRIORITY_EDITOR,
+    );
+    const unregisterRedo = editor.registerCommand(
+      REDO_COMMAND,
+      () => {
+        undo.redo();
+        return true;
+      },
+      COMMAND_PRIORITY_EDITOR,
+    );
+    function applySharedContent() {
+      const focused = editor.getRootElement()?.contains(document.activeElement);
+      editor.update(
+        () => {
+          const markdown = text.toString();
+          if ($convertToEnhancedMarkdownString(transformers) === markdown)
+            return;
+          const root = $getRoot();
+          const oldNodes = root.getAllTextNodes();
+          const selection = $getSelection();
+          const offsets =
+            focused &&
+            $isRangeSelection(selection) &&
+            selection.anchor.type === 'text' &&
+            selection.focus.type === 'text'
+              ? [selection.anchor, selection.focus].map((point) => {
+                  const index = oldNodes.findIndex(
+                    (node) => node.getKey() === point.key,
+                  );
+                  return index < 0
+                    ? 0
+                    : oldNodes
+                        .slice(0, index)
+                        .reduce(
+                          (total, node) => total + node.getTextContentSize(),
+                          0,
+                        ) + point.offset;
+                })
+              : null;
+          const oldText = offsets
+            ? oldNodes.map((node) => node.getTextContent()).join('')
+            : '';
+          root.clear();
+          if (markdown.trim())
+            $convertFromEnhancedMarkdownString(markdown, transformers);
+          else root.append($createParagraphNode());
+          if (offsets) {
+            const newNodes = root.getAllTextNodes();
+            const newText = newNodes
+              .map((node) => node.getTextContent())
+              .join('');
+            const changes = diffChars(oldText, newText, { timeout: 50 });
+            const mapped = offsets.map((offset) => {
+              let before = 0;
+              let after = 0;
+              for (const change of changes ?? []) {
+                const length = change.value.length;
+                if (change.added) after += length;
+                else {
+                  if (offset < before + length)
+                    return after + (change.removed ? 0 : offset - before);
+                  before += length;
+                  if (!change.removed) after += length;
+                }
+              }
+              return changes ? after : Math.min(offset, newText.length);
+            });
+            if (newNodes.length) {
+              const restored = $createRangeSelection();
+              [restored.anchor, restored.focus].forEach((point, index) => {
+                let remaining = mapped[index];
+                for (const node of newNodes) {
+                  const length = node.getTextContentSize();
+                  if (remaining <= length || node === newNodes.at(-1)) {
+                    point.set(
+                      node.getKey(),
+                      Math.min(remaining, length),
+                      'text',
+                    );
+                    break;
+                  }
+                  remaining -= length;
+                }
+              });
+              $setSelection(restored);
+            }
+          }
+        },
+        { tag: ExternalContentSyncTag, discrete: true },
+      );
+    }
+    applySharedContent();
+    const observe = (_event: Y.YTextEvent, transaction: Y.Transaction) => {
+      if (transaction.origin !== editor) applySharedContent();
+    };
+    text.observe(observe);
+    const unregister = editor.registerUpdateListener(
+      ({ editorState, tags, dirtyElements, dirtyLeaves }) => {
+        if (
+          tags.has(ExternalContentSyncTag) ||
+          (!dirtyElements.size && !dirtyLeaves.size)
+        )
+          return;
+        const markdown = editorState.read(() =>
+          $convertToEnhancedMarkdownString(transformers),
+        );
+        updateSharedText(text, markdown, editor);
+      },
+    );
+    return () => {
+      unregister();
+      unregisterUndo();
+      unregisterRedo();
+      undo.destroy();
+      text.unobserve(observe);
+    };
+  }, [editor, text, transformers]);
+  return null;
+}
+
+function EditablePlugin({ readOnly }: { readOnly: boolean }) {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => editor.setEditable(!readOnly), [editor, readOnly]);
+  return null;
+}
+
 import FloatingSelectionToolbar from './plugins/floating-selection-toolbar';
 import TableActionsPlugin from './plugins/table-actions-plugin';
 import ToolbarPlugin from './plugins/toolbar-plugin';
@@ -168,6 +333,12 @@ export default function LexicalEditor({
   onToggleSource,
   showSource = false,
   onWikiLinkClick,
+  toolbar,
+  toolbarPosition = 'top',
+  editorLabel,
+  sharedMarkdown,
+  remoteSelections,
+  onSelectionChange,
 }: Props): JSX.Element {
   const transformers = useMemo(() => CORE_TRANSFORMERS, []);
 
@@ -189,28 +360,57 @@ export default function LexicalEditor({
       <div className="editor-shell">
         <LexicalComposer initialConfig={initialConfig}>
           <div className="editor-container">
-            <ToolbarPlugin
-              onToggleSource={onToggleSource || (() => {})}
-              showSource={showSource}
-            />
-            <InitialContentPlugin
-              content={content}
-              transformers={transformers}
-            />
-            <ContentSyncPlugin content={content} transformers={transformers} />
-            <ChangeListener onChange={onChange} transformers={transformers} />
+            <EditablePlugin readOnly={readOnly} />
+            {toolbarPosition === 'top' &&
+              (toolbar ?? (
+                <ToolbarPlugin
+                  onToggleSource={onToggleSource || (() => {})}
+                  showSource={showSource}
+                />
+              ))}
+            {sharedMarkdown ? (
+              <SharedMarkdownPlugin
+                text={sharedMarkdown}
+                transformers={transformers}
+              />
+            ) : (
+              <>
+                <InitialContentPlugin
+                  content={content}
+                  transformers={transformers}
+                />
+                <ContentSyncPlugin
+                  content={content}
+                  transformers={transformers}
+                />
+                <ChangeListener
+                  onChange={onChange}
+                  transformers={transformers}
+                />
+              </>
+            )}
             <FloatingSelectionToolbar />
             <RichTextPlugin
               contentEditable={
                 <div className="nim-editor-scroller">
                   <div className="nim-editor">
-                    <ContentEditable placeholder={placeholder} />
+                    <ContentEditable
+                      placeholder={placeholder}
+                      ariaLabel={editorLabel}
+                    />
                   </div>
                 </div>
               }
               ErrorBoundary={LexicalErrorBoundary}
             />
-            <HistoryPlugin />
+            {sharedMarkdown && remoteSelections && onSelectionChange && (
+              <CollaboratorCursors
+                text={sharedMarkdown}
+                selections={remoteSelections}
+                onSelectionChange={onSelectionChange}
+              />
+            )}
+            {!sharedMarkdown && <HistoryPlugin />}
             <MarkdownShortcutPlugin transformers={transformers} />
             <ListPlugin />
             <LinkPlugin />
@@ -218,6 +418,7 @@ export default function LexicalEditor({
             <HashtagPlugin />
             <TablePlugin />
             <TableActionsPlugin />
+            {toolbarPosition === 'bottom' && toolbar}
           </div>
         </LexicalComposer>
       </div>

@@ -25,17 +25,20 @@ interface Props {
   className?: string;
   placeholderClassName?: string;
   placeholder: string;
+  ariaLabel?: string;
 }
 
 export default function LexicalContentEditable({
   className,
   placeholder,
   placeholderClassName,
+  ariaLabel,
 }: Props): JSX.Element {
   return (
     <ContentEditable
       className={className ?? 'nim-content-editable'}
       aria-placeholder={placeholder}
+      aria-label={ariaLabel}
       placeholder={
         <div className={placeholderClassName ?? 'nim-placeholder'}>
           {placeholder}

@@ -165,6 +165,7 @@ export default {
       noTemplates: '暂无可用模板',
     },
     sidebar: {
+      knowledgeWorkspace: '知识召回工作台',
       context: '上下文',
       application: '应用',
       studio: '工作室',

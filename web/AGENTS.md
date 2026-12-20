@@ -41,9 +41,9 @@ When tests are grouped in a dedicated directory, that directory is always named 
 
 ### Backend Conventions
 
-The frontend serves only the **Go** backend. There is no runtime backend detection and no per-backend branching in app code; the dev server proxies `/api` and `/v1` to the Go API (`vite.config.ts`).
+The confirmed knowledge recall product uses the **Python** API with the explicit `workspace` Vite mode (`npm run dev:workspace` / `npm run build:workspace`). Its route entry is `src/routes.workspace.tsx`; the dev server proxies `/api` to port 9380, and the built UI can be served directly by FastAPI. The preserved upstream routes target the Go API. There is no runtime backend detection.
 
-Do not reintroduce backend-variant primitives or detection helpers (e.g. a `useIsGoBackend` hook, `pickByBackend`, `<BackendVariant>`, or an `/api/v1/language` probe) and do not create `go/`-vs-`python/` variant directories or files.
+Do not reintroduce backend-variant primitives or detection helpers (e.g. a `useIsGoBackend` hook, `pickByBackend`, `<BackendVariant>`, or an `/api/v1/language` probe) or per-backend feature variants. The workspace mode selects the approved product route table at build time.
 
 ### Enterprise Overlays
 

@@ -180,6 +180,7 @@ type MetadataConfigRequest struct {
 // CreateDatasetRequest represents the request for creating a dataset.
 type CreateDatasetRequest struct {
 	Name           string                 `json:"name" binding:"required"`
+	Description    *string                `json:"description,omitempty"`
 	EmbeddingModel *string                `json:"embedding_model,omitempty"`
 	ParserConfig   map[string]interface{} `json:"parser_config,omitempty"`
 	Language       *string                `json:"language,omitempty"`
@@ -233,4 +234,8 @@ type UpdateDatasetRequest struct {
 	// "parser_config" key. An explicitly provided parser_config ({} or null) is a
 	// valid no-op that must succeed, unlike a truly empty request body.
 	ParserConfigProvided bool `json:"-"`
+
+	// EmbeddingOnlyIfMissing is an internal request to bind the initially
+	// unconfigured dataset without ever replacing a concurrently selected model.
+	EmbeddingOnlyIfMissing bool `json:"-"`
 }

@@ -90,12 +90,12 @@ func (dao *UserTenantDAO) FilterByUserIDAndTenantID(ctx context.Context, db *gor
 	return &userTenant, nil
 }
 
-// GetOwnerByUserID returns the user's owner membership, falling back to the
-// personal tenant row identified by user_id == tenant_id.
+// GetOwnerByUserID prefers the user's personal tenant. A user may own
+// several named teams, so a generic owner lookup is only a fallback.
 func (dao *UserTenantDAO) GetOwnerByUserID(ctx context.Context, db *gorm.DB, userID string) (*entity.UserTenant, error) {
 	var membership entity.UserTenant
 	err := db.WithContext(ctx).
-		Where("user_id = ? AND role = ? AND status = ?", userID, "owner", entity.TenantMembershipStatusJoined).
+		Where("user_id = ? AND tenant_id = ? AND status = ?", userID, userID, entity.TenantMembershipStatusJoined).
 		Take(&membership).Error
 	if err == nil {
 		return &membership, nil
@@ -104,8 +104,8 @@ func (dao *UserTenantDAO) GetOwnerByUserID(ctx context.Context, db *gorm.DB, use
 		return nil, err
 	}
 	err = db.WithContext(ctx).
-		Where("user_id = ? AND tenant_id = ? AND status = ?", userID, userID, entity.TenantMembershipStatusJoined).
-		Take(&membership).Error
+		Where("user_id = ? AND role = ? AND status = ?", userID, "owner", entity.TenantMembershipStatusJoined).
+		Order("id").Take(&membership).Error
 	if err != nil {
 		return nil, err
 	}

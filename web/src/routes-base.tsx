@@ -24,6 +24,7 @@ export enum Routes {
   Logout = '/logout',
   Home = '/home',
   Datasets = '/datasets',
+  KnowledgeWorkspace = '/knowledge-workspace',
   DatasetBase = '/dataset',
   Files = '/files',
   Dataset = `${Routes.DatasetBase}/${Routes.Files}`,

@@ -121,5 +121,12 @@ export default storage;
 // Will not jump to the login page
 export function redirectToLogin() {
   if (IS_DESKTOP_BUILD) return;
+  if (location.pathname === '/knowledge-workspace' && location.search) {
+    const params = new URLSearchParams({
+      returnTo: location.pathname + location.search,
+    });
+    window.location.href = location.origin + '/login?' + params.toString();
+    return;
+  }
   window.location.href = location.origin + `/login`;
 }

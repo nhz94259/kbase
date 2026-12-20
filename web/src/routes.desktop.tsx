@@ -22,6 +22,11 @@ export { Routes };
 
 const routeConfigOptions = [
   {
+    path: Routes.KnowledgeWorkspace,
+    Component: () => import('@/pages/knowledge-workspace'),
+    layout: false,
+  },
+  {
     path: '/document/:id',
     Component: () => import('@/pages/document-viewer'),
     layout: false,

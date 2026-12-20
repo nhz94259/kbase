@@ -1,0 +1,95 @@
+name: kbase-distributed
+x-service: &service
+  build:
+    context: ../..
+    dockerfile: backend/deploy/Dockerfile
+  image: kbase-python:distributed
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment: &environment
+    WORKSPACE_DATABASE_URL: postgresql://kbase:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/kbase
+    WORKSPACE_DATA_DIR: /data
+    WORKSPACE_MODEL_CACHE: /models
+    WORKSPACE_INTERNAL_TOKEN: ${WORKSPACE_INTERNAL_TOKEN:?set WORKSPACE_INTERNAL_TOKEN}
+    WORKSPACE_EMBEDDING_SERVICE_URL: http://embedding-model:9380
+    WORKSPACE_RERANK_SERVICE_URL: http://rerank-model:9380
+    WORKSPACE_EMBEDDING_MODEL: ${WORKSPACE_EMBEDDING_MODEL:-BAAI/bge-small-zh-v1.5}
+    WORKSPACE_RERANK_MODEL: ${WORKSPACE_RERANK_MODEL:-BAAI/bge-reranker-base}
+    WORKSPACE_EMBEDDING_INDEX_VERSION: ${WORKSPACE_EMBEDDING_INDEX_VERSION:-}
+    WORKSPACE_EMBEDDING_URL: ${WORKSPACE_EMBEDDING_URL:-}
+    WORKSPACE_RERANK_URL: ${WORKSPACE_RERANK_URL:-}
+    WORKSPACE_EMBEDDING_API_KEY: ${WORKSPACE_EMBEDDING_API_KEY:-}
+    WORKSPACE_RERANK_API_KEY: ${WORKSPACE_RERANK_API_KEY:-}
+    WORKSPACE_EMBEDDING_MAX_CONCURRENCY: ${WORKSPACE_EMBEDDING_MAX_CONCURRENCY:-1}
+    WORKSPACE_RERANK_MAX_CONCURRENCY: ${WORKSPACE_RERANK_MAX_CONCURRENCY:-1}
+    WORKSPACE_EMBEDDING_REQUESTS_PER_SECOND: ${WORKSPACE_EMBEDDING_REQUESTS_PER_SECOND:-0}
+    WORKSPACE_RERANK_REQUESTS_PER_SECOND: ${WORKSPACE_RERANK_REQUESTS_PER_SECOND:-0}
+    WORKSPACE_PARSE_WORKERS: ${WORKSPACE_PARSE_WORKERS:-${WORKSPACE_INDEX_WORKERS:-1}}
+    WORKSPACE_EMBED_WORKERS: ${WORKSPACE_EMBED_WORKERS:-${WORKSPACE_INDEX_WORKERS:-1}}
+    WORKSPACE_MODEL_LOCAL_ONLY: ${WORKSPACE_MODEL_LOCAL_ONLY:-false}
+    WORKSPACE_EMBEDDING_BATCH_SIZE: ${WORKSPACE_EMBEDDING_BATCH_SIZE:-10}
+    WORKSPACE_EMBEDDING_WAIT_TIMEOUT: ${WORKSPACE_EMBEDDING_WAIT_TIMEOUT:-120}
+    WORKSPACE_RERANK_WAIT_TIMEOUT: ${WORKSPACE_RERANK_WAIT_TIMEOUT:-120}
+    WORKSPACE_MODEL_RPC_TIMEOUT: ${WORKSPACE_MODEL_RPC_TIMEOUT:-300}
+    WORKSPACE_MODEL_PERMIT_LEASE_SECONDS: ${WORKSPACE_MODEL_PERMIT_LEASE_SECONDS:-30}
+    WORKSPACE_INDEX_LEASE_SECONDS: ${WORKSPACE_INDEX_LEASE_SECONDS:-60}
+    WORKSPACE_INDEX_MAX_RETRIES: ${WORKSPACE_INDEX_MAX_RETRIES:-3}
+    WORKSPACE_INDEX_RETRY_BASE_SECONDS: ${WORKSPACE_INDEX_RETRY_BASE_SECONDS:-2}
+    WORKSPACE_INDEX_RETRY_MAX_SECONDS: ${WORKSPACE_INDEX_RETRY_MAX_SECONDS:-120}
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9380/health', timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 30s
+  volumes:
+    - workspace:/data
+    - models:/models
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kbase
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: kbase
+    volumes:
+      - metadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U kbase -d kbase"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    <<: *service
+    environment:
+      <<: *environment
+      WORKSPACE_SERVICE_ROLE: app
+  embedding-model:
+    <<: *service
+    environment:
+      <<: *environment
+      WORKSPACE_MODEL_ROLE: embedding
+    command: ["python","-m","uvicorn","knowledge_workspace.services.model_api:create_from_env","--factory","--host","0.0.0.0","--port","9380"]
+  rerank-model:
+    <<: *service
+    environment:
+      <<: *environment
+      WORKSPACE_MODEL_ROLE: rerank
+    command: ["python","-m","uvicorn","knowledge_workspace.services.model_api:create_from_env","--factory","--host","0.0.0.0","--port","9380"]
+  gateway:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${KBASE_PORT:-9380}:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+volumes:
+  metadata:
+  workspace:
+  models:

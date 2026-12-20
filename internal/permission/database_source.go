@@ -67,7 +67,7 @@ func (s *databaseSource) GetMembership(ctx context.Context, userID, tenantID str
 func (s *databaseSource) resolveMembershipRole(ctx context.Context, tenantID, roleValue string) (TenantRole, bool, error) {
 	role := TenantRole(strings.TrimSpace(roleValue))
 	switch role {
-	case RoleOwner, RoleAdmin, RoleNormal:
+	case RoleOwner, RoleAdmin, RoleNormal, RoleReader:
 		return role, true, nil
 	}
 	valid, err := isTenantRoleID(ctx, s.db, tenantID, string(role))
@@ -1000,7 +1000,7 @@ func (s *databaseSource) loadDatasets(ctx context.Context, ids []string) (map[st
 	return datasetsByID, ownerIDsByTenant, nil
 }
 
-func datasetResource(dataset *entity.Knowledgebase, _ map[string]string) Resource {
+func datasetResource(dataset *entity.Knowledgebase, ownerIDsByTenant map[string]string) Resource {
 	ownerUserID := strings.TrimSpace(dataset.UserID)
 	if ownerUserID == "" {
 		ownerUserID = strings.TrimSpace(dataset.CreatedBy)
@@ -1015,6 +1015,7 @@ func datasetResource(dataset *entity.Knowledgebase, _ map[string]string) Resourc
 	}
 	return Resource{
 		Ref:               ResourceRef{Kind: ResourceKindDataset, ID: dataset.ID},
+		RequireMembership: ownerIDsByTenant[dataset.TenantID] != dataset.TenantID,
 		TenantID:          dataset.TenantID,
 		CreatedBy:         dataset.CreatedBy,
 		OwnerUserID:       ownerUserID,
@@ -1034,6 +1035,7 @@ func documentResource(document *entity.Document, dataset *entity.Knowledgebase, 
 	}
 	return Resource{
 		Ref:               ResourceRef{Kind: ResourceKindDocument, ID: document.ID},
+		RequireMembership: datasetAccess.RequireMembership,
 		TenantID:          datasetAccess.TenantID,
 		CreatedBy:         document.CreatedBy,
 		OwnerUserID:       ownerUserID,
@@ -1207,6 +1209,7 @@ func syncTaskResource(task *entity.SyncLogs, connector *entity.Connector, linked
 func fileResource(kind ResourceKind, file *entity.File, datasetIDs []string, datasetsByID map[string]*entity.Knowledgebase, ownerIDsByTenant map[string]string) Resource {
 	sharedWithUserIDs := make([]string, 0, len(datasetIDs))
 	sharedWithTenantIDs := make([]string, 0, len(datasetIDs))
+	var mirrorsTeamLibrary bool
 	for _, datasetID := range datasetIDs {
 		dataset, ok := datasetsByID[datasetID]
 		if !ok {
@@ -1216,6 +1219,9 @@ func fileResource(kind ResourceKind, file *entity.File, datasetIDs []string, dat
 		sharedWithUserIDs = append(sharedWithUserIDs, datasetAccess.OwnerUserID)
 		if datasetAccess.Visibility == VisibilityTenant {
 			sharedWithTenantIDs = append(sharedWithTenantIDs, datasetAccess.TenantID)
+			if file.SourceType == string(entity.FileSourceKnowledgebase) && file.TenantID == datasetAccess.TenantID {
+				mirrorsTeamLibrary = true
+			}
 		}
 	}
 	sharedWithUserIDs = uniqueStringValues(sharedWithUserIDs)
@@ -1223,6 +1229,9 @@ func fileResource(kind ResourceKind, file *entity.File, datasetIDs []string, dat
 	visibility := VisibilityPrivate
 	if len(sharedWithUserIDs) > 0 || len(sharedWithTenantIDs) > 0 {
 		visibility = VisibilityShared
+	}
+	if mirrorsTeamLibrary {
+		visibility = VisibilityTenant
 	}
 	ownerUserID := strings.TrimSpace(file.CreatedBy)
 	if ownerUserID == "" {
@@ -1248,6 +1257,8 @@ func fileResource(kind ResourceKind, file *entity.File, datasetIDs []string, dat
 	return Resource{
 		rootFolder:          kind == ResourceKindFolder && (file.ParentID == "" || file.ParentID == file.ID),
 		Ref:                 ResourceRef{Kind: kind, ID: file.ID},
+		RequireMembership:   mirrorsTeamLibrary || (file.SourceType == string(entity.FileSourceKnowledgebase) && ownerIDsByTenant[file.TenantID] != "" && ownerIDsByTenant[file.TenantID] != file.TenantID),
+		TenantRequirement:   TenantMember,
 		TenantID:            file.TenantID,
 		CreatedBy:           file.CreatedBy,
 		OwnerUserID:         ownerUserID,

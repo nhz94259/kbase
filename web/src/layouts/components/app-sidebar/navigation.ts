@@ -21,6 +21,7 @@ import { Routes } from '@/routes';
 import {
   CirclePile,
   DatabaseZap,
+  FlaskConical,
   LucideBotMessageSquare,
   LucideHome,
   LucideLayoutGrid,
@@ -45,6 +46,7 @@ export function matchesPath(pathname: string, candidate: string) {
 export enum NavItemKey {
   Home = 'home',
   Context = 'context',
+  KnowledgeWorkspace = 'knowledge-workspace',
   Application = 'application',
   Studio = 'studio',
   Library = 'library',
@@ -79,6 +81,13 @@ export const NavItems: NavItem[] = [
     labelKey: 'sidebar.context',
     icon: ContextIcon,
     activeAliases: [Routes.DatasetBase, Routes.Memories, Routes.Memory],
+  },
+  {
+    key: NavItemKey.KnowledgeWorkspace,
+    path: Routes.KnowledgeWorkspace,
+    labelKey: 'sidebar.knowledgeWorkspace',
+    icon: FlaskConical,
+    activeAliases: [],
   },
   {
     key: NavItemKey.Application,

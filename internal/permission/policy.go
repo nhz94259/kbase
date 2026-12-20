@@ -203,12 +203,15 @@ func (p *communityPolicy) QueryScope(ctx context.Context, query ScopeQuery) (Que
 		member := source.db.WithContext(ctx).Model(&entity.UserTenant{}).
 			Select("1").
 			Where("user_tenant.tenant_id = knowledgebase.tenant_id AND user_tenant.user_id = ? AND user_tenant.status = ? AND user_tenant.role IN ?",
-				userID, string(entity.StatusValid), []string{string(RoleOwner), string(RoleAdmin), string(RoleNormal)})
+				userID, string(entity.StatusValid), []string{string(RoleOwner), string(RoleAdmin), string(RoleNormal), string(RoleReader)})
 		owner := "(TRIM(knowledgebase.user_id) = ? OR (NULLIF(TRIM(knowledgebase.user_id), '') IS NULL AND TRIM(knowledgebase.created_by) = ?))"
+		personalTenant := source.db.WithContext(ctx).Model(&entity.UserTenant{}).
+			Select("1").
+			Where("user_tenant.tenant_id = knowledgebase.tenant_id AND user_tenant.user_id = knowledgebase.tenant_id AND user_tenant.role = ? AND user_tenant.status = ?", string(RoleOwner), string(entity.StatusValid))
 		return query.
 			Where("knowledgebase.status = ?", string(entity.StatusValid)).
-			Where("("+owner+" OR (knowledgebase.permission = ? AND EXISTS (?)))",
-				userID, userID, string(entity.TenantPermissionTeam), member)
+			Where("((knowledgebase.permission <> ? AND "+owner+" AND (EXISTS (?) OR EXISTS (?))) OR (knowledgebase.permission = ? AND EXISTS (?)))",
+				string(entity.TenantPermissionTeam), userID, userID, personalTenant, member, string(entity.TenantPermissionTeam), member)
 	}}, true, nil
 }
 
@@ -284,7 +287,7 @@ func (p *communityPolicy) modelQueryScope(ctx context.Context, query ScopeQuery)
 		membership := source.db.WithContext(ctx).Model(&entity.UserTenant{}).
 			Select("1").
 			Where("user_tenant.tenant_id = tenant_model_provider.tenant_id AND user_tenant.user_id = ? AND user_tenant.status = ? AND user_tenant.role IN ?",
-				userID, string(entity.StatusValid), []string{string(RoleOwner), string(RoleAdmin), string(RoleNormal)})
+				userID, string(entity.StatusValid), []string{string(RoleOwner), string(RoleAdmin), string(RoleNormal), string(RoleReader)})
 		return provider.Where("(tenant_model_provider.user_id = ? OR EXISTS (?))", userID, membership)
 	}
 
@@ -302,7 +305,7 @@ func (p *communityPolicy) modelQueryScope(ctx context.Context, query ScopeQuery)
 			membership := db.Model(&entity.UserTenant{}).
 				Select("1").
 				Where("user_tenant.tenant_id = tenant_model_provider.tenant_id AND user_tenant.user_id = ? AND user_tenant.status = ? AND user_tenant.role IN ?",
-					userID, string(entity.StatusValid), []string{string(RoleOwner), string(RoleAdmin), string(RoleNormal)})
+					userID, string(entity.StatusValid), []string{string(RoleOwner), string(RoleAdmin), string(RoleNormal), string(RoleReader)})
 			return query.
 				Where("tenant_model_provider.user_id = COALESCE((?), tenant_model_provider.tenant_id)", owner).
 				Where("(tenant_model_provider.user_id = ? OR EXISTS (?))", userID, membership)
@@ -568,6 +571,26 @@ func (e *evaluation) resolveResourceForUser(ctx context.Context, userID string, 
 	default:
 		return Access{}, fmt.Errorf("%w: unknown resource visibility %q", ErrInvalidPermission, resource.Visibility)
 	}
+	// A shared dataset and its documents belong to the tenant. Even a
+	// creator who originally owned them must have a current membership,
+	// and a reader may retrieve content but cannot run ingestion or mutate it.
+	datasetResource := resource.Ref.Kind == ResourceKindDataset || resource.Ref.Kind == ResourceKindDocument
+	if datasetResource || resource.RequireMembership || resource.rootFolder {
+		mustBeMember := resource.RequireMembership || (datasetResource && resource.Visibility == VisibilityTenant)
+		if mustBeMember || resource.rootFolder || userID == resource.OwnerUserID {
+			membership, err := e.getMembership(ctx, userID, resource.TenantID)
+			if err != nil && (mustBeMember || !errors.Is(err, ErrMembershipNotFound)) {
+				if errors.Is(err, ErrMembershipNotFound) {
+					return Access{}, ErrPermissionDenied
+				}
+				return Access{}, err
+			}
+			if membership != nil && membership.Role == RoleReader &&
+				(resource.Visibility == VisibilityTenant || userID == resource.OwnerUserID) {
+				return resourceAccessWithOperations(resource, AccessSourceTenant, []Operation{OperationRead, OperationUse}), nil
+			}
+		}
+	}
 	if userID == resource.OwnerUserID {
 		return resourceAccess(resource, AccessSourceOwner), nil
 	}
@@ -731,7 +754,7 @@ func resourcePermissionAllows(granted, required int32) bool {
 
 func validTenantRequirement(requirement TenantRequirement) bool {
 	switch requirement {
-	case TenantMember, TenantNormalMember, TenantAdmin, TenantOwner:
+	case TenantMember, TenantEditor, TenantNormalMember, TenantAdmin, TenantOwner:
 		return true
 	default:
 		return false
@@ -744,6 +767,8 @@ func membershipSatisfies(membership *Membership, requirement TenantRequirement) 
 	}
 	switch requirement {
 	case TenantMember:
+		return membership.Role == RoleOwner || membership.Role == RoleAdmin || membership.Role == RoleNormal || membership.Role == RoleReader
+	case TenantEditor:
 		return membership.Role == RoleOwner || membership.Role == RoleAdmin || membership.Role == RoleNormal
 	case TenantNormalMember:
 		return membership.Role == RoleNormal

@@ -113,6 +113,22 @@ request.interceptors.request.use(
 
     const newConfig = { ...config, data: dataWithTenantParams, params };
 
+    // A workspace administrator opens the native model settings in a separate
+    // tab. Scope only its model/provider requests to the explicitly selected team.
+    const workspaceTeam = window.location.pathname.endsWith(
+      '/integrations/model',
+    )
+      ? new URLSearchParams(window.location.search).get('workspace_team')
+      : null;
+    if (
+      workspaceTeam &&
+      /^\/api\/v1\/(providers(?:\/|$)|models(?:\/|$)|users\/me\/models(?:\/|$))/.test(
+        config.url || '',
+      )
+    ) {
+      newConfig.headers.set('X-Knowledge-Workspace-Team', workspaceTeam);
+    }
+
     // Skip token if explicitly requested
     if (!(newConfig as any).skipToken) {
       newConfig.headers.set(Authorization, getAuthorization());

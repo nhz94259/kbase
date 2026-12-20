@@ -24,6 +24,11 @@ export { Routes };
 
 const routeConfigOptions = [
   {
+    path: Routes.KnowledgeWorkspace,
+    Component: () => import('@/pages/knowledge-workspace'),
+    layout: false,
+  },
+  {
     path: '/login',
     Component: () => import('@/pages/login-next'),
     layout: false,

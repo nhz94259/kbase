@@ -206,7 +206,7 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 	// submitting; repeat the dimension half of that check here so an API client
 	// cannot skip it. Authorize before engine and provider work; the update is
 	// authorized again under the row lock, which stays the authority.
-	if embdIDProvided && embeddingSwitchNeedsCheck(kb, embdID) {
+	if embdIDProvided && (!req.EmbeddingOnlyIfMissing || strings.TrimSpace(kb.EmbdID) == "") && embeddingSwitchNeedsCheck(kb, embdID) {
 		if accessErr := permission.NewDatabaseChecker(dao.DB).CheckResource(
 			ctx,
 			permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: datasetID},
@@ -230,6 +230,10 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 		if authErr != nil {
 			txCode = code
 			return authErr
+		}
+		if req.EmbeddingOnlyIfMissing && strings.TrimSpace(lockedKB.EmbdID) != "" {
+			updatedKB = lockedKB
+			return nil
 		}
 		if sel != nil || pipelineID != nil || req.ParserConfig != nil || req.ParserConfigProvided {
 			current := service.CurrentSelection(lockedKB.ParserID, lockedKB.PipelineID)

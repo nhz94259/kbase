@@ -186,6 +186,7 @@ export default {
       noTemplates: 'No templates available',
     },
     sidebar: {
+      knowledgeWorkspace: 'Knowledge recall workspace',
       context: 'Context',
       application: 'Application',
       studio: 'Studio',

@@ -212,6 +212,7 @@ func (r *Router) Setup(engine *gin.Engine) {
 	// Protected routes
 	authorized := engine.Group("")
 	authorized.Use(r.authHandler.AuthMiddleware())
+	authorized.Use(handler.WorkspaceTeamMiddleware())
 	RegisterEEProtectedRouter(authorized, r)
 	RegisterEEAuthRouter(authorized, r)
 	{
@@ -260,6 +261,16 @@ func (r *Router) Setup(engine *gin.Engine) {
 				tenants.POST("/:tenant_id/users", r.tenantHandler.AddTenantMember)
 				tenants.DELETE("/:tenant_id/users", r.tenantHandler.RemoveTenantMember)
 			}
+
+			workspace := v1.Group("/knowledge-workspace/teams")
+			workspace.GET("", r.tenantHandler.WorkspaceListTeams)
+			workspace.POST("", r.tenantHandler.WorkspaceCreateTeam)
+			workspace.GET("/:team_id/members", r.tenantHandler.WorkspaceListMembers)
+			workspace.POST("/:team_id/members", r.tenantHandler.WorkspaceAddMember)
+			workspace.PATCH("/:team_id/members/:user_id", r.tenantHandler.WorkspaceUpdateMemberRole)
+			workspace.GET("/:team_id/libraries", r.tenantHandler.WorkspaceListLibraries)
+			workspace.POST("/:team_id/libraries", r.tenantHandler.WorkspaceCreateLibrary)
+			registerWorkspaceEvaluationRoutes(v1)
 
 			// Tenant routes (per-tenant resources)
 			tenant := v1.Group("/tenant")

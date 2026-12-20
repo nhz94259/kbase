@@ -5,6 +5,10 @@ import { defineConfig, loadEnv } from 'vite';
 import { createHtmlPlugin } from 'vite-plugin-html';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { appName } from './src/conf.json';
+import {
+  WorkspaceBrandLogo,
+  WorkspaceBrandName,
+} from './src/pages/knowledge-workspace/shared/brand';
 
 // Inject code location data attributes for react-dev-inspector
 const inspectorBabelPlugin = (): import('vite').Plugin => ({
@@ -77,15 +81,19 @@ async function resolveDesktopTarget(
 export default defineConfig(async ({ mode, command }) => {
   // Load env from .env file (also loads .env.local, .env.[mode], .env.[mode].local)
   const env = loadEnv(mode, process.cwd(), '');
-  const desktopTarget = await resolveDesktopTarget(mode, command, env);
+  const workspaceTarget = mode === 'workspace';
+  const desktopTarget =
+    !workspaceTarget && (await resolveDesktopTarget(mode, command, env));
 
-  // The frontend serves only the Go backend.
+  // The workspace product uses its dedicated Python API on the same local port.
   const proxy = {
-    '/api/v1/admin': {
-      target: 'http://127.0.0.1:9381/',
-      changeOrigin: true,
-      ws: true,
-    },
+    ...(!workspaceTarget && {
+      '/api/v1/admin': {
+        target: 'http://127.0.0.1:9381/',
+        changeOrigin: true,
+        ws: true,
+      },
+    }),
     '/api': {
       target: 'http://127.0.0.1:9380/',
       changeOrigin: true,
@@ -125,7 +133,10 @@ export default defineConfig(async ({ mode, command }) => {
       createHtmlPlugin({
         inject: {
           data: {
-            title: appName,
+            title: workspaceTarget ? WorkspaceBrandName : appName,
+            icon: workspaceTarget ? WorkspaceBrandLogo : '/logo.svg',
+            language: workspaceTarget ? 'zh-CN' : 'en',
+            productClass: workspaceTarget ? 'k-workspace' : '',
           },
         },
       }),
@@ -140,7 +151,11 @@ export default defineConfig(async ({ mode, command }) => {
         // complete route tree unchanged.
         '@/routes': path.resolve(
           __dirname,
-          desktopTarget ? './src/routes.desktop.tsx' : './src/routes.tsx',
+          workspaceTarget
+            ? './src/routes.workspace.tsx'
+            : desktopTarget
+              ? './src/routes.desktop.tsx'
+              : './src/routes.tsx',
         ),
         // Mirror the backend's stub.go / *_ee.go split: OSS resolves the
         // logical seam to no-op stubs, while EE uses real src/ee files.

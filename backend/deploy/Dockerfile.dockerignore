@@ -1,0 +1,10 @@
+**
+!backend/
+!backend/pyproject.toml
+!backend/knowledge_workspace/
+!backend/knowledge_workspace/**
+!web/
+!web/dist-workspace/
+!web/dist-workspace/**
+**/__pycache__/
+**/*.pyc

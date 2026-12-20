@@ -96,7 +96,7 @@ func findDesktopLocalUser(ctx context.Context) (*entity.User, error) {
 func desktopLocalTenantID(ctx context.Context, userID string) (string, error) {
 	var membership entity.UserTenant
 	err := dao.DB.WithContext(ctx).
-		Where("user_id = ? AND role = ? AND status = ?", userID, "owner", "1").
+		Where("user_id = ? AND tenant_id = ? AND role = ? AND status = ?", userID, userID, "owner", "1").
 		First(&membership).Error
 	if err != nil {
 		return "", err

@@ -1583,6 +1583,9 @@ func (h *DocumentHandler) StartIngestionTask(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	if strings.TrimSpace(c.GetHeader(workspaceTeamHeader)) != "" && !h.ensureWorkspaceEmbedding(c, datasetID) {
+		return
+	}
 
 	parseResult, err := h.documentService.IngestDocuments(ctx, datasetID, req.DocumentIDs)
 	if err != nil {
@@ -1603,6 +1606,49 @@ func (h *DocumentHandler) StartIngestionTask(c *gin.Context) {
 		}
 	}
 	common.RespondSuccess(c, map[string]interface{}{"success_count": successCount}, "success")
+}
+
+// ensureWorkspaceEmbedding binds an initially unconfigured library to its
+// owning team's current default when the first real ingestion is requested.
+// It never changes an existing embedding model, even on concurrent requests.
+func (h *DocumentHandler) ensureWorkspaceEmbedding(c *gin.Context, datasetID string) bool {
+	ctx := c.Request.Context()
+	teamID := permission.TenantIDFromContext(ctx)
+	kb, err := h.datasetService.GetKnowledgebaseByID(ctx, datasetID)
+	if err != nil || kb == nil {
+		common.RespondError(c, common.CodeNotFound, "文档库不存在")
+		return false
+	}
+	if kb.TenantID != teamID {
+		respondPermissionError(c, permission.ErrPermissionDenied, false)
+		return false
+	}
+	if err := permission.NewDatabaseChecker(dao.DB).CheckResource(ctx, permission.ResourceRef{
+		Kind: permission.ResourceKindDataset, ID: datasetID,
+	}, permission.OperationRun); err != nil {
+		respondPermissionError(c, err, false)
+		return false
+	}
+	if strings.TrimSpace(kb.EmbdID) != "" {
+		return true
+	}
+	owner, err := dao.NewUserTenantDAO().GetOwnerByTenantID(ctx, dao.DB, teamID)
+	if err != nil {
+		respondWorkspaceError(c, err)
+		return false
+	}
+	if strings.TrimSpace(owner.EmbdID) == "" {
+		common.RespondError(c, common.CodeDataError, "请联系团队所有者配置默认向量模型，再重试文档解析。")
+		return false
+	}
+	_, code, err := h.datasetService.UpdateDataset(ctx, datasetID, service.UpdateDatasetRequest{
+		EmbeddingModel: &owner.EmbdID, EmbeddingOnlyIfMissing: true,
+	})
+	if err != nil {
+		common.RespondError(c, code, err.Error())
+		return false
+	}
+	return true
 }
 
 type StopIngestionsRequest struct {

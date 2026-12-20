@@ -1,0 +1,3 @@
+# Benchmark output contract
+
+Each scenario records request-level uploads and queries (status, monotonic timestamps, duration, match outcome), periodic samples of queue state, model admission, app/model process CPU and RSS, and summary JSON. Quantiles use nearest-rank percentiles. Query QPS uses the query execution wall window; document/s uses ingestion run wall time until all uploaded documents publish. Document completion latency is observed with the sample interval. Baseline comparison uses ordered chunk IDs, exact snippets, score tolerance and authorized scope. Results must clearly report error counts and acceptance conditions.
