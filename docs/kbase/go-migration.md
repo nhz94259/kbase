@@ -1,9 +1,9 @@
 # KBase Go 业务服务
 
-规格、计划、任务与验收在 [007 Go 迁移](../../specs/007-go-kbase-migration/spec.md)。Go 入口为 `cmd/kbase_server/main.go`。业务模块位于 `backend/kbase/`，使用当前 PostgreSQL v12 数据结构及共享文件目录，新增团队特色能力表使用独立 schema 迁移。
+规格、计划、任务与验收在 [007 Go 迁移](../../specs/007-go-kbase-migration/spec.md)。Go 入口为 `cmd/kbase_server/main.go`。业务模块位于 `app/kbase/`，使用当前 PostgreSQL v12 数据结构及共享文件目录，新增团队特色能力表使用独立 schema 迁移。
 
 ```text
-backend/kbase/
+app/kbase/
   core/             PostgreSQL 事务、账号会话和团队权限
   access/           团队、知识库、成员、API Token
   documents/        目录、文件、正文和评论
@@ -44,10 +44,10 @@ Compose 默认使用 Go 应用镜像，Embedding/Rerank 仍独立部署。镜像
 本地正式入口已切换至两份 Go 应用容器，保持原 9380 工作台地址。参见 [最终验收](../../specs/007-go-kbase-migration/acceptance-final.md)。
 
 ```bash
-bash build.sh --test ./backend/kbase/...
+bash build.sh --test ./app/kbase/...
 # 仅对隔离验收环境：
 KBASE_GO_TEST_BASE_URL=http://127.0.0.1:9477 KBASE_GO_TEST_PASSWORD=... \
-  bash build.sh --test-integration-go ./backend/kbase/tests
+  bash build.sh --test-integration-go ./app/kbase/tests
 ```
 
-`backend/benchmarks/run_matrix.py --go-binary bin/kbase_server` 支持复用 006 压测矩阵，其余参数不变。正式服务切换之前完成所有既有 API、模型真实质量、文档图片定位、协同、功能隔离和多副本压测门槛。生产数据库和文件需保存可回滚快照。
+`app/benchmarks/run_matrix.py --go-binary bin/kbase_server` 支持复用 006 压测矩阵，其余参数不变。正式服务切换之前完成所有既有 API、模型真实质量、文档图片定位、协同、功能隔离和多副本压测门槛。生产数据库和文件需保存可回滚快照。

@@ -45,7 +45,7 @@ jobs:
           uv run tools/scripts/download_dev_deps.py
       - run: bash build.sh --kbase
       - run: bin/kbase_server -h
-      - run: bash build.sh --test ./backend/kbase/...
+      - run: bash build.sh --test ./app/kbase/...
 
   model-contracts:
     runs-on: ubuntu-24.04
@@ -60,9 +60,9 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import tomllib
-          config = tomllib.loads(Path("backend/pyproject.toml").read_text())
+          config = tomllib.loads(Path("app/pyproject.toml").read_text())
           requirements = config["project"]["dependencies"] + config["dependency-groups"]["dev"]
           Path("/tmp/kbase-model-requirements.txt").write_text("\n".join(requirements))
           PY
           python -m pip install -r /tmp/kbase-model-requirements.txt
-      - run: PYTHONPATH=backend python -m pytest backend/tests -q
+      - run: PYTHONPATH=app python -m pytest app/tests -q

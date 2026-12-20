@@ -14,9 +14,9 @@ Go, PostgreSQL, KBase 当前文档服务、React、TypeScript、Vite、TanStack 
 
 ## Project Structure
 
-- `backend/kbase/core/core.go`: v13 增量迁移。
-- `backend/kbase/documents/index_tasks.go`: 团队级读取、筛选、汇总。
-- `backend/kbase/documents/write.go` / `backend/kbase/features/sources/sources.go`: 内容更新元数据。
+- `app/kbase/core/core.go`: v13 增量迁移。
+- `app/kbase/documents/index_tasks.go`: 团队级读取、筛选、汇总。
+- `app/kbase/documents/write.go` / `app/kbase/features/sources/sources.go`: 内容更新元数据。
 - `web/src/pages/knowledge-workspace/ingestion/index-tasks.tsx`: 索引任务页。
 - `web/src/services/knowledge-workspace-document-service.ts`: API 适配。
 

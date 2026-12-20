@@ -1,7 +1,0 @@
-**
-!backend/
-!backend/pyproject.toml
-!backend/knowledge_workspace/
-!backend/knowledge_workspace/**
-**/__pycache__/
-**/*.pyc

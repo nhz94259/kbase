@@ -200,7 +200,7 @@ RUN --mount=type=cache,id=ragflow_gomod,target=/root/.cache/gomod,sharing=locked
 
 COPY internal internal
 COPY cmd cmd
-COPY backend/kbase backend/kbase
+COPY app/kbase app/kbase
 COPY build.sh build_ee.sh ./
 COPY tools/scripts tools/scripts
 COPY Dockerfile ./

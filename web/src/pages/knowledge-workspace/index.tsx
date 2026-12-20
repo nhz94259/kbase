@@ -36,6 +36,7 @@ import {
   FlaskConical,
   Network,
   Layers3,
+  ListTodo,
   Languages,
   Search,
   Plus,
@@ -52,6 +53,7 @@ import { WorkspaceBrandLogo, WorkspaceBrandName } from './shared/brand';
 import { EntityDialog } from './shared/components';
 import { Overview } from './documents/document-list';
 import { EvaluationPage } from './evaluation/evaluation';
+import { IndexTasksPage } from './ingestion/index-tasks';
 import { LibrarySpace } from './libraries/library-space';
 import { MembersPage } from './teams/members';
 import { FeaturePage, type FeatureMode } from './features/features';
@@ -65,6 +67,7 @@ enum View {
   LibraryMembers = 'library-members',
   LibraryManage = 'library-manage',
   Evaluation = 'evaluation',
+  IndexTasks = 'index-tasks',
   Agent = 'agent',
   Compilation = 'compilation',
   Memory = 'memory',
@@ -96,6 +99,7 @@ const Navigation = [
   { view: View.Overview, label: '知识库', icon: BookOpen },
   { view: View.Evaluation, label: '在线评测', icon: FlaskConical },
   { view: View.Members, label: '团队权限', icon: Users },
+  { view: View.IndexTasks, label: '索引任务', icon: ListTodo },
   ...FeaturePages,
 ];
 const LibraryViews = [
@@ -212,7 +216,9 @@ export default function KnowledgeWorkspace() {
   const view =
     selectedFeature?.view ||
     libraryView ||
-    (requestedView === View.Members || requestedView === View.Evaluation
+    (requestedView === View.Members ||
+    requestedView === View.Evaluation ||
+    requestedView === View.IndexTasks
       ? requestedView
       : View.Overview);
   const inLibrary = !!libraryView;
@@ -288,6 +294,9 @@ export default function KnowledgeWorkspace() {
   }
   function handleOpenLibrary(id: string) {
     navigate(View.Documents, id);
+  }
+  function handleOpenTaskDocument(libraryId: string, documentId: string) {
+    navigate(View.Documents, libraryId, documentId);
   }
   function handleOpenDocument(documentId: string) {
     if (library) navigate(View.Documents, library.id, documentId);
@@ -618,6 +627,11 @@ export default function KnowledgeWorkspace() {
               </div>
             )}
             <NavigationButton
+              {...Navigation[3]}
+              active={activeNav === View.IndexTasks}
+              onNavigate={navigate}
+            />
+            <NavigationButton
               {...Navigation[1]}
               active={activeNav === View.Evaluation}
               onNavigate={navigate}
@@ -810,6 +824,14 @@ export default function KnowledgeWorkspace() {
                   libraries={teamLibraries}
                 />
               )}
+              {!loading && !error && team && view === View.IndexTasks && (
+                <IndexTasksPage
+                  key={team.id}
+                  team={team}
+                  libraries={teamLibraries}
+                  onOpenDocument={handleOpenTaskDocument}
+                />
+              )}
               {!loading &&
                 !error &&
                 !inaccessibleLibrary &&
@@ -834,9 +856,8 @@ export default function KnowledgeWorkspace() {
                 view === View.Evaluation && (
                   <EvaluationPage
                     key={`${team.id}:${library?.id || ''}`}
-                    teams={teams}
-                    libraries={libraries}
-                    activeTeamId={team.id}
+                    teamId={team.id}
+                    libraries={teamLibraries}
                     initialLibraryId={library?.id}
                   />
                 )}

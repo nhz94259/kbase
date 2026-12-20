@@ -5,13 +5,13 @@
 - [x] T002 Establish specification, plan, data model, contracts and acceptance criteria in specs/005-unified-application-service/.
 
 ## Foundational / US1
-- [x] T003 [US1] Consolidate FastAPI routes and lifespan in backend/knowledge_workspace/app.py.
-- [x] T004 [US1] Configure in-process independent stage pools in backend/knowledge_workspace/ingestion/worker.py and retire standalone worker command.
-- [x] T005 [US1] Consolidate Docker Compose and gateway in backend/deploy/compose.yaml and backend/deploy/nginx.conf.
-- [x] T006 [US1] Exercise complete API, replica availability and role configuration in backend/tests/test_distributed.py.
+- [x] T003 [US1] Consolidate FastAPI routes and lifespan in app/knowledge_workspace/app.py.
+- [x] T004 [US1] Configure in-process independent stage pools in app/knowledge_workspace/ingestion/worker.py and retire standalone worker command.
+- [x] T005 [US1] Consolidate Docker Compose and gateway in app/deploy/compose.yaml and app/deploy/nginx.conf.
+- [x] T006 [US1] Exercise complete API, replica availability and role configuration in app/tests/test_distributed.py.
 
 ## US2
-- [x] T007 [US2] Verify real PostgreSQL stage handoff, durable lease recovery, cross-replica collaboration, publication, capacity and permissions in backend/tests/test_distributed.py.
+- [x] T007 [US2] Verify real PostgreSQL stage handoff, durable lease recovery, cross-replica collaboration, publication, capacity and permissions in app/tests/test_distributed.py.
 - [x] T008 [US2] Run complete Python test suite with real PostgreSQL and cached models.
 
 ## US3

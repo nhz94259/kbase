@@ -1,10 +1,14 @@
 import { w } from '@/locales/workspace-language';
-import { SelectWithSearch } from '@/components/originui/select-with-search';
 import { TruncatedText } from '@/components/truncated-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import type {
   WorkspaceEvaluationRecord,
@@ -15,17 +19,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {
   BookOpen,
+  ChevronDown,
   ChevronRight,
   Clock3,
   FileText,
   Image,
   Search,
   Save,
-  Sparkles,
 } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState, PageHeading } from '../shared/components';
-import { errorMessage, Library, Team, useWorkspace } from '../shared/model';
+import { errorMessage, Library, useWorkspace } from '../shared/model';
 
 const EvaluationKeys = {
   history: (userId: string, teamId: string) =>
@@ -95,7 +99,7 @@ function ResultRow({
   return (
     <article className="px-5 py-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent-primary/10 text-sm font-semibold tabular-nums text-accent-primary">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent-primary/10 text-sm font-semibold tabular-nums text-accent-primary">
           {String(rank).padStart(2, '0')}
         </span>
         <div className="min-w-0 flex-1">
@@ -132,7 +136,7 @@ function ResultRow({
         </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-3 sm:pl-11">
-        <div className="min-w-[180px] flex-1 rounded-xl bg-bg-card/60 px-3.5 py-3 text-sm leading-6 break-words">
+        <div className="min-w-[180px] flex-1 rounded-lg bg-bg-card/60 px-3.5 py-3 text-sm leading-6 whitespace-pre-line break-words">
           {result.snippet}
         </div>
         {result.image && (
@@ -173,8 +177,9 @@ function HistoryRow({
   return (
     <Button
       variant="ghost"
-      className={`h-auto w-full min-w-0 justify-start rounded-xl p-3 text-left ${active ? 'bg-bg-card' : ''}`}
+      className={`h-auto w-full min-w-0 justify-start rounded-lg p-3 text-left ${active ? 'bg-accent-primary/10 text-accent-primary' : ''}`}
       onClick={handleOpen}
+      aria-pressed={active}
       disabled={disabled}
     >
       <Clock3 className="size-4 text-text-secondary" />
@@ -197,18 +202,14 @@ function HistoryRow({
 }
 
 export function EvaluationPage({
-  teams,
-  libraries,
-  activeTeamId,
+  libraries: available,
+  teamId,
   initialLibraryId,
 }: {
-  teams: Team[];
   libraries: Library[];
-  activeTeamId: string;
+  teamId: string;
   initialLibraryId?: string;
 }) {
-  const [teamOverride, setTeamOverride] = useState<string>();
-  const teamId = teamOverride ?? activeTeamId;
   const [selection, setSelection] = useState<Set<string> | undefined>(() =>
     initialLibraryId ? new Set([initialLibraryId]) : undefined,
   );
@@ -218,7 +219,6 @@ export function EvaluationPage({
   const [openingHistory, setOpeningHistory] = useState(false);
   const userId = useWorkspace((state) => state.user?.id) ?? '';
   const queryClient = useQueryClient();
-  const available = libraries.filter((library) => library.teamId === teamId);
   const selected = available.filter(
     (library) => !selection || selection.has(library.id),
   );
@@ -245,12 +245,6 @@ export function EvaluationPage({
     runMutation.isPending || saveMutation.isPending || openingHistory;
   const saved = evaluation?.saved ?? false;
 
-  function handleTeam(value: string) {
-    setTeamOverride(value);
-    setSelection(undefined);
-    setEvaluation(undefined);
-    setActionError('');
-  }
   function handleSelection(id: string, checked: boolean) {
     setSelection((previous) => {
       const next = new Set(previous ?? available.map((library) => library.id));
@@ -316,159 +310,122 @@ export function EvaluationPage({
       <PageHeading
         title={w('在线评测')}
         description={w(
-          '在选定的团队与文档库范围内发起查询，查看召回结果及命中内容。',
+          '在当前团队的文档库内发起查询，查看召回结果及命中内容。',
         )}
       />
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-4">
-          <Card className="bg-bg-base p-5 shadow-none">
-            <h2 className="flex items-center gap-2 text-base font-semibold">
-              <Search className="size-4 text-accent-primary" />
-              {w('评测配置') + ' '}
-            </h2>
-            <div className="mt-5 space-y-4">
-              <div className="space-y-2 text-sm">
-                <label htmlFor="evaluation-team" className="font-medium">
-                  {w('评测团队') + ' '}
-                </label>
-                <SelectWithSearch
-                  triggerId="evaluation-team"
-                  triggerClassName="w-full"
-                  options={teams.map((team) => ({
-                    label: team.name,
-                    value: team.id,
-                  }))}
-                  value={teamId}
-                  disabled={busy}
-                  onChange={handleTeam}
-                />
-              </div>
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">
-                    {w('文档库范围')}{' '}
-                    <span className="text-xs font-normal text-text-secondary">
-                      ({selected.length})
-                    </span>
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={handleAll}
-                    disabled={!available.length || busy}
-                  >
-                    {selected.length === available.length
-                      ? w('取消全选')
-                      : w('全选')}
-                  </Button>
-                </div>
-                <div className="overflow-hidden rounded-xl border border-border-button divide-y divide-border-button">
-                  {available.map((library) => (
-                    <ScopeOption
-                      key={library.id}
-                      library={library}
-                      checked={!selection || selection.has(library.id)}
-                      disabled={busy}
-                      onChange={handleSelection}
-                    />
-                  ))}
-                  {!available.length && (
-                    <p className="px-3 py-3 text-xs text-text-secondary">
-                      {w('当前团队暂无文档库。') + ' '}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="evaluation-query"
-                    className="text-sm font-medium"
-                  >
-                    {w('查询内容') + ' '}
-                  </label>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    disabled={busy}
-                    onClick={handleSample}
-                  >
-                    {w('填入示例') + ' '}
-                  </Button>
-                </div>
-                <Textarea
-                  id="evaluation-query"
-                  value={query}
-                  disabled={busy}
-                  onChange={handleQuery}
-                  placeholder={w('输入您想检索的问题...')}
-                  rows={4}
-                  maxLength={500}
-                  resize="vertical"
-                />
-                <span className="block text-right text-xs text-text-secondary">
-                  {query.length}/500
+      <Card className="min-w-0 bg-bg-base px-5 py-4 shadow-none sm:px-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            htmlFor="evaluation-scope"
+            className="shrink-0 text-sm font-medium"
+          >
+            {w('文档库范围')}
+            <span className="ml-2 text-xs font-normal text-text-secondary tabular-nums">
+              {selected.length}/{available.length}
+            </span>
+          </label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id="evaluation-scope"
+                variant="outline"
+                className="h-9 w-full min-w-0 justify-start text-text-primary sm:max-w-md"
+                disabled={busy || !available.length}
+              >
+                <BookOpen className="size-4 text-text-secondary" />
+                <span className="min-w-0 flex-1 truncate text-left">
+                  {!available.length
+                    ? w('当前团队暂无文档库。')
+                    : selected.length === 1
+                      ? selected[0].name
+                      : selected.length === available.length
+                        ? w('全部文档库')
+                        : w('已选 {{v0}} 个文档库', { v0: selected.length })}
                 </span>
+                <ChevronDown className="size-4 text-text-secondary" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="w-[var(--radix-popover-trigger-width)] min-w-56 p-0"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-border-button px-3 py-2">
+                <span className="text-xs text-text-secondary">
+                  {w('已选 {{v0}} 个文档库', { v0: selected.length })}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={handleAll}
+                  disabled={!available.length || busy}
+                >
+                  {selected.length === available.length
+                    ? w('取消全选')
+                    : w('全选')}
+                </Button>
               </div>
+              <div className="max-h-64 overflow-y-auto py-1">
+                {available.map((library) => (
+                  <ScopeOption
+                    key={library.id}
+                    library={library}
+                    checked={!selection || selection.has(library.id)}
+                    disabled={busy}
+                    onChange={handleSelection}
+                  />
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="mt-4 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="evaluation-query" className="text-sm font-medium">
+              {w('查询内容')}
+            </label>
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={busy}
+              onClick={handleSample}
+            >
+              {w('填入示例')}
+            </Button>
+          </div>
+          <Textarea
+            id="evaluation-query"
+            className="min-h-[88px] rounded-lg px-3.5 py-3 leading-6"
+            value={query}
+            disabled={busy}
+            onChange={handleQuery}
+            placeholder={w('输入您想检索的问题...')}
+            rows={3}
+            maxLength={500}
+            resize="vertical"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs leading-5 text-text-secondary">
+              {w('混合召回与重排后展示前 5 条相关结果。')}
+            </p>
+            <div className="ml-auto flex items-center gap-4">
+              <span className="text-xs text-text-secondary tabular-nums">
+                {query.length}/500
+              </span>
               <Button
                 size="lg"
                 variant="accent"
-                className="w-full dark:text-bg-base"
                 onClick={handleEvaluate}
                 loading={runMutation.isPending}
                 disabled={!query.trim() || !selected.length || busy}
               >
-                <Sparkles />
-                {w('开始评测') + ' '}
+                <Search />
+                {w('开始评测')}
               </Button>
-              <p className="text-xs leading-5 text-text-secondary">
-                {w('混合召回与重排后展示前 5 条相关结果。') + ' '}
-              </p>
             </div>
-          </Card>
-          <Card className="bg-bg-base p-4 shadow-none">
-            <div className="flex items-center gap-2 pb-3">
-              <Clock3 className="size-4 text-text-secondary" />
-              <h2 className="font-semibold">{w('评测记录')}</h2>
-              <Badge variant="secondary">{records.length}</Badge>
-            </div>
-            {history.isPending ? (
-              <p className="rounded-xl bg-bg-card p-3 text-xs text-text-secondary">
-                {w('正在加载评测记录…') + ' '}
-              </p>
-            ) : history.isError ? (
-              <div className="space-y-2 rounded-xl bg-bg-card p-3 text-xs">
-                <p className="break-words text-text-secondary">
-                  {w('加载评测记录失败：')}
-                  {errorMessage(history.error)}
-                </p>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={handleRetryHistory}
-                >
-                  {w('重试') + ' '}
-                </Button>
-              </div>
-            ) : records.length ? (
-              <div className="max-h-56 space-y-1 overflow-y-auto">
-                {records.map((record) => (
-                  <HistoryRow
-                    record={record}
-                    key={record.id}
-                    onOpen={handleHistoryOpen}
-                    disabled={busy}
-                    active={evaluation?.id === record.id}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-xl bg-bg-card p-3 text-xs leading-5 text-text-secondary">
-                {w('暂无记录。评测完成后点击「保存记录」即可回看。') + ' '}
-              </p>
-            )}
-          </Card>
+          </div>
         </div>
+      </Card>
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="min-w-0 overflow-hidden bg-bg-base shadow-none">
           <div className="border-b border-border-button px-5 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -493,7 +450,7 @@ export function EvaluationPage({
               </Button>
             </div>
             {evaluation && (
-              <div className="mt-4 rounded-xl bg-bg-card/60 p-3.5">
+              <div className="mt-3 rounded-lg bg-bg-card/60 p-3">
                 <p className="break-words text-sm">
                   <span className="text-text-secondary">
                     {w('查询 ·') + ' '}
@@ -501,14 +458,6 @@ export function EvaluationPage({
                   {evaluation.query}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary" className="max-w-full">
-                    <TruncatedText
-                      className="truncate"
-                      tooltip={evaluation.team_name}
-                    >
-                      {evaluation.team_name}
-                    </TruncatedText>
-                  </Badge>
                   {evaluation.libraries.map((library) => (
                     <Badge
                       variant="outline"
@@ -542,7 +491,7 @@ export function EvaluationPage({
               ))}
             </div>
           ) : (
-            <div className="flex min-h-[320px] items-center justify-center">
+            <div className="flex min-h-[260px] items-center justify-center">
               <EmptyState
                 icon={Search}
                 title={
@@ -555,10 +504,48 @@ export function EvaluationPage({
                 description={
                   evaluation
                     ? w('请更换查询关键词或调整文档库范围。')
-                    : w('在左侧选择检索范围、填写查询并开始评测。')
+                    : w('选择检索范围、填写查询并开始评测。')
                 }
               />
             </div>
+          )}
+        </Card>
+        <Card className="min-w-0 bg-bg-base p-4 shadow-none lg:sticky lg:top-0">
+          <div className="flex items-center gap-2 pb-3">
+            <Clock3 className="size-4 text-text-secondary" />
+            <h2 className="font-semibold">{w('评测记录')}</h2>
+            <Badge variant="secondary">{records.length}</Badge>
+          </div>
+          {history.isPending ? (
+            <p className="rounded-xl bg-bg-card p-3 text-xs text-text-secondary">
+              {w('正在加载评测记录…') + ' '}
+            </p>
+          ) : history.isError ? (
+            <div className="space-y-2 rounded-xl bg-bg-card p-3 text-xs">
+              <p className="break-words text-text-secondary">
+                {w('加载评测记录失败：')}
+                {errorMessage(history.error)}
+              </p>
+              <Button variant="outline" size="xs" onClick={handleRetryHistory}>
+                {w('重试') + ' '}
+              </Button>
+            </div>
+          ) : records.length ? (
+            <div className="max-h-[540px] space-y-1 overflow-y-auto">
+              {records.map((record) => (
+                <HistoryRow
+                  record={record}
+                  key={record.id}
+                  onOpen={handleHistoryOpen}
+                  disabled={busy}
+                  active={evaluation?.id === record.id}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl bg-bg-card p-3 text-xs leading-5 text-text-secondary">
+              {w('暂无记录。评测完成后点击「保存记录」即可回看。') + ' '}
+            </p>
           )}
         </Card>
       </div>

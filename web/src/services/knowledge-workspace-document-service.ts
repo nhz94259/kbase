@@ -1,5 +1,9 @@
 import { IChunkImageRef } from '@/interfaces/database/dataset';
 import { IDocumentInfo } from '@/interfaces/database/document';
+import type {
+  WorkspaceIndexTaskPage,
+  IndexTaskState,
+} from '@/interfaces/database/knowledge-workspace-index-task';
 import { w } from '@/locales/workspace-language';
 import api from '@/utils/api';
 import request from '@/utils/next-request';
@@ -149,6 +153,23 @@ export async function getWorkspaceIndexingStatus(
     teamConfig(teamId),
   );
   return unwrap(response.data, '无法获取向量化队列。');
+}
+
+export async function listWorkspaceIndexTasks(
+  teamId: string,
+  params: {
+    page: number;
+    page_size: number;
+    library_id?: string;
+    state?: IndexTaskState;
+    keywords?: string;
+  },
+) {
+  const response = await request.get<ApiResult<WorkspaceIndexTaskPage>>(
+    `/api/v1/knowledge-workspace/teams/${encodeURIComponent(teamId)}/indexing`,
+    { ...teamConfig(teamId), params },
+  );
+  return unwrap(response.data, '无法加载索引任务。');
 }
 
 export async function reindexWorkspaceLibrary(

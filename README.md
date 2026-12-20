@@ -5,9 +5,9 @@
 ## 项目结构
 
 - `cmd/kbase_server` — Go 应用入口。
-- `backend/kbase` — 业务模块与检索算法。
-- `backend/knowledge_workspace` — 独立 Embedding、Rerank 模型服务，以及一次性历史数据迁移工具。
-- `backend/deploy` — PostgreSQL、模型服务、Go 应用和网关的部署配置。
+- `app/kbase` — 业务模块与检索算法。
+- `app/knowledge_workspace` — 独立 Embedding、Rerank 模型服务，以及一次性历史数据迁移工具。
+- `app/deploy` — PostgreSQL、模型服务、Go 应用和网关的部署配置。
 - `internal` — KBase 依赖的 RAGFlow Go 解析、编译、工作流、连接器等组件。
 - `web` — React + TypeScript 工作台。
 - `docs/kbase` — 产品架构和开发文档。

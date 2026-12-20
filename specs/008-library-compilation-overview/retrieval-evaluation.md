@@ -78,7 +78,7 @@
 
 ## 复现和原始输出
 
-[评测程序](../../backend/benchmarks/compilationrecall/README.md) 提供固定数据和运行方式。原始测量位于本地忽略目录 `.cache/kbase-go/compilation-recall-benchmark/`。
+[评测程序](../../app/benchmarks/compilationrecall/README.md) 提供固定数据和运行方式。原始测量位于本地忽略目录 `.cache/kbase-go/compilation-recall-benchmark/`。
 
 - `metrics.json` 汇总指标及分组结果。
 - `per-question.csv` 每题三组排名、耗时和 Token。

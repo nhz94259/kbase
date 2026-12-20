@@ -4,7 +4,7 @@
 
 ## 自动化与部署验收
 
-执行 `WORKSPACE_MODEL_LOCAL_ONLY=1 WORKSPACE_RUN_MODEL_TESTS=1 WORKSPACE_TEST_DATABASE_URL=… .venv/bin/python -m pytest -q --tb=short`，实际结果 **52 passed**，包括上一阶段 46 项及 6 项新增真实 PostgreSQL 综合测试。新增测试使用独立数据库并清理测试数据。测试文件 `backend/tests/test_distributed.py`。
+执行 `WORKSPACE_MODEL_LOCAL_ONLY=1 WORKSPACE_RUN_MODEL_TESTS=1 WORKSPACE_TEST_DATABASE_URL=… .venv/bin/python -m pytest -q --tb=short`，实际结果 **52 passed**，包括上一阶段 46 项及 6 项新增真实 PostgreSQL 综合测试。新增测试使用独立数据库并清理测试数据。测试文件 `app/tests/test_distributed.py`。
 
 | 场景 | 可验证结果 | 状态 |
 |---|---|---|

@@ -1,7 +1,7 @@
 # 模型 Provider 接口
 
 
-接口定义见 [contracts.py](../../backend/knowledge_workspace/algorithms/providers/contracts.py)。
+接口定义见 [contracts.py](../../app/knowledge_workspace/algorithms/providers/contracts.py)。
 实现相应 Protocol 后，可以给 `ModelService(embedding_provider=..., reranking_provider=...)`
 分别传入自定义 Provider，实现模型服务的独立扩展。
 

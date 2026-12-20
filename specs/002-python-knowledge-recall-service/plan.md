@@ -35,7 +35,7 @@ Preserve prior source/data. Validate end-to-end and disclose unavailable formats
 ## Project Structure
 
 ```
-backend/
+app/
   pyproject.toml
   knowledge_workspace/
     app.py

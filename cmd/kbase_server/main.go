@@ -15,7 +15,7 @@
 //
 
 // KBase migration entrypoint. It serves the verified Go business routes against
-// a v12 PostgreSQL workspace and calls independently deployed model services.
+// a versioned PostgreSQL workspace and calls independently deployed model services.
 package main
 
 import (
@@ -31,21 +31,21 @@ import (
 	"syscall"
 	"time"
 
-	"ragflow/backend/kbase/access"
-	"ragflow/backend/kbase/algorithms"
-	"ragflow/backend/kbase/collaboration"
-	"ragflow/backend/kbase/core"
-	"ragflow/backend/kbase/documents"
-	"ragflow/backend/kbase/evaluation"
-	"ragflow/backend/kbase/features"
-	agentfeature "ragflow/backend/kbase/features/agent"
-	"ragflow/backend/kbase/features/chat"
-	compilerfeature "ragflow/backend/kbase/features/compile"
-	mcpfeature "ragflow/backend/kbase/features/mcp"
-	memoryfeature "ragflow/backend/kbase/features/memory"
-	sourcesfeature "ragflow/backend/kbase/features/sources"
-	"ragflow/backend/kbase/ingestion"
-	"ragflow/backend/kbase/search"
+	"ragflow/app/kbase/access"
+	"ragflow/app/kbase/algorithms"
+	"ragflow/app/kbase/collaboration"
+	"ragflow/app/kbase/core"
+	"ragflow/app/kbase/documents"
+	"ragflow/app/kbase/evaluation"
+	"ragflow/app/kbase/features"
+	agentfeature "ragflow/app/kbase/features/agent"
+	"ragflow/app/kbase/features/chat"
+	compilerfeature "ragflow/app/kbase/features/compile"
+	mcpfeature "ragflow/app/kbase/features/mcp"
+	memoryfeature "ragflow/app/kbase/features/memory"
+	sourcesfeature "ragflow/app/kbase/features/sources"
+	"ragflow/app/kbase/ingestion"
+	"ragflow/app/kbase/search"
 )
 
 func main() {

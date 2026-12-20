@@ -10,7 +10,7 @@
 
 - **Languages**: Go、React/TypeScript、Python 模型服务。
 - **Deploy**: Docker Linux arm64、Nginx、PostgreSQL、共享文件目录。
-- **Testing**: `bash build.sh --test`、`bash build.sh --test-integration-go`、独立模型测试、`backend/benchmarks/mixed_load.py`、固定召回脚本。
+- **Testing**: `bash build.sh --test`、`bash build.sh --test-integration-go`、独立模型测试、`app/benchmarks/mixed_load.py`、固定召回脚本。
 - **Constraints**: 保持正式数据库和文件路径，模型权重及接口保持一致，保留切换前的镜像和数据备份。
 - **Target**: 正式入口 `127.0.0.1:9380` 的两个 Go 应用副本，两个独立模型服务。
 
@@ -23,9 +23,9 @@
 
 ## Project Structure
 
-- `Dockerfile` / `backend/deploy/` — 应用镜像与模型镜像部署。
-- `backend/kbase/tests/` / `backend/kbase/ingestion/` — 真实业务、队列及权限测试。
-- `backend/benchmarks/mixed_load.py` — 并发导入和查询验收。
+- `Dockerfile` / `app/deploy/` — 应用镜像与模型镜像部署。
+- `app/kbase/tests/` / `app/kbase/ingestion/` — 真实业务、队列及权限测试。
+- `app/benchmarks/mixed_load.py` — 并发导入和查询验收。
 - `specs/010-production-release/` — 本次验收标准及结果。
 - `.cache/kbase-go/` — 私有备份、日志及临时测试数据。
 

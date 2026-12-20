@@ -2,7 +2,7 @@
 
 ```text
 cmd/kbase_server/           Go 应用入口
-backend/
+app/
 ├── kbase/
 │   ├── core/              PostgreSQL、会话及团队权限
 │   ├── access/            团队、库、成员、API Token

@@ -4,7 +4,7 @@ The KBase application is built with `bash build.sh --kbase`. Native parser and t
 
 Provision local native libraries and resources with `uv run tools/scripts/download_dev_deps.py`. For image resources run `uv run deps/download_deps.py` and build the image using `deps/Dockerfile`. Keep these shared archives and model assets aligned with the checked-in versions.
 
-Use `bash build.sh --test ./backend/kbase/...` for product unit tests and the documented integration tier against isolated PostgreSQL and model APIs. Native DeepDoc unit tests are included by the build script. For model-backed native tests use `bash build.sh --test-native` with the required model snapshot.
+Use `bash build.sh --test ./app/kbase/...` for product unit tests and the documented integration tier against isolated PostgreSQL and model APIs. Native DeepDoc unit tests are included by the build script. For model-backed native tests use `bash build.sh --test-native` with the required model snapshot.
 
 After a successful build, run the binary with `-h`. On Linux use LLD 20 where earlier versions produce binaries that crash before Go main. See `docs/kbase/development.md` and `docs/kbase/go-migration.md`.
 

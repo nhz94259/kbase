@@ -79,7 +79,7 @@ OS ps CPU 百分比以单核 100% 为单位，RSS 是每个进程组的取样加
 
 - [逐场景完整汇总](results/summary.json)
 - [矩阵和双重排序对照 CSV](results/comparison.csv)
-- [运行器与说明](../../backend/benchmarks/README.md)
+- [运行器与说明](../../app/benchmarks/README.md)
 - 本机全量测试输出位于 `.cache/python-knowledge-workspace/load-006/pytest.log`。原始逐请求、逐秒队列、资源及模型采样位于 `.cache/python-knowledge-workspace/load-006/matrix/` 和 `.cache/python-knowledge-workspace/load-006/matrix-rerank2/`。
 - 固定模型矩阵可视化位于 `.cache/python-knowledge-workspace/load-006/matrix/report/load-comparison.png`。
 - 真实模型权重、分块、召回、排序、重排序算法及正式数据均未变更。

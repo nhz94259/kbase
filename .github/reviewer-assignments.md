@@ -149,7 +149,6 @@ Counts are authored commits / file touches. The runner-up is the next eligible r
 | `internal/tokenizer/` | @qinling0210 | 9 / 15 | @JinHai-CN (9 / 13) |
 | `internal/utility/` | @JinHai-CN | 32 / 84 | @xugangqiang (12 / 32) |
 | `scripts/` | @myf-bee | 1 / 1 | — |
-| `sdk/` | @JinHai-CN | 20 / 61 | @yuzhichang (17 / 70) |
 | `test/` | @6ba3i | 77 / 547 | @wangq8 (64 / 351) |
 | `tools/` | @myf-bee | 0 / 0 (specialist fallback) | — |
 | `web/` | @cike8899 | 1476 / 12562 | @dcc123456 (486 / 3752) |

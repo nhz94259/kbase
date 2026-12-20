@@ -22,9 +22,6 @@ __pycache__/
 .coverage
 *.egg-info/
 ragflow.egg-info/
-sdk/python/ragflow_sdk.egg-info/
-sdk/python/build/
-sdk/python/dist/
 build/
 dist/
 

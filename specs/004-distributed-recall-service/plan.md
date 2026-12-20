@@ -10,9 +10,9 @@ Python/FastAPI, PostgreSQL 16/psycopg, shared filesystem, Nginx ingress, Docker 
 PASS — 独立服务保留产品 Python 模块、真实数据、权限及原算法。迁移复制现有元数据和向量字节，验证一致性。
 
 ## Project Structure
-- backend/knowledge_workspace/core/{database,postgres,migrate}.py
-- backend/knowledge_workspace/ingestion/{queue,worker}.py
-- backend/knowledge_workspace/app.py and services/{worker,model_api,model_client,model_capacity}.py
-- backend/knowledge_workspace/collaboration/{router,drafts,bus}.py
-- backend/deploy/{Dockerfile,compose.yaml,nginx.conf}
-- backend/tests/test_distributed.py
+- app/knowledge_workspace/core/{database,postgres,migrate}.py
+- app/knowledge_workspace/ingestion/{queue,worker}.py
+- app/knowledge_workspace/app.py and services/{worker,model_api,model_client,model_capacity}.py
+- app/knowledge_workspace/collaboration/{router,drafts,bus}.py
+- app/deploy/{Dockerfile,compose.yaml,nginx.conf}
+- app/tests/test_distributed.py

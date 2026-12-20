@@ -1372,7 +1372,7 @@ run_go_tests() {
     setup_cgo_env || return 1
 
     if [ "$#" -eq 0 ]; then
-        set -- ./cmd/kbase_server/... ./backend/kbase/... ./internal/... ./tools/...
+        set -- ./cmd/kbase_server/... ./app/kbase/... ./internal/... ./tools/...
     fi
     GOPROXY=${GOPROXY:-https://goproxy.cn,https://proxy.golang.org,direct} CGO_ENABLED=1 \
         CGO_CFLAGS="$CGO_CFLAGS" CGO_LDFLAGS="$CGO_LDFLAGS" \
@@ -1473,7 +1473,7 @@ run_go_tests_tagged() {
     setup_cgo_env || return 1
 
     if [ "$#" -eq 0 ]; then
-        set -- ./cmd/kbase_server/... ./backend/kbase/... ./internal/... ./tools/...
+        set -- ./cmd/kbase_server/... ./app/kbase/... ./internal/... ./tools/...
     fi
     GOPROXY=${GOPROXY:-https://goproxy.cn,https://proxy.golang.org,direct} CGO_ENABLED=1 \
         CGO_CFLAGS="$CGO_CFLAGS" CGO_LDFLAGS="$CGO_LDFLAGS" \

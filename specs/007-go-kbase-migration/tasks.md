@@ -4,10 +4,10 @@
 - [X] T001 建立规格、迁移架构、数据合同和基准记录。
 - [X] T002 验证 Go 1.27.4 环境与 PostgreSQL 隔离副本可用。
 ## US2 and US1 foundation
-- [X] T003 [US2] 编写候选、稳定排序和真实模型 Query 契约用例 backend/kbase/algorithms 与 backend/kbase/search。
-- [X] T004 [US2] 移植算法和模型 RPC 至 backend/kbase/algorithms。
-- [X] T005 [US1] PostgreSQL、账号与库权限、Token 鉴权基础 backend/kbase/core。
-- [X] T006 [US2] 实现 Query 与在线评测及历史授权 backend/kbase/search、evaluation；实际 Go 入口。
+- [X] T003 [US2] 编写候选、稳定排序和真实模型 Query 契约用例 app/kbase/algorithms 与 app/kbase/search。
+- [X] T004 [US2] 移植算法和模型 RPC 至 app/kbase/algorithms。
+- [X] T005 [US1] PostgreSQL、账号与库权限、Token 鉴权基础 app/kbase/core。
+- [X] T006 [US2] 实现 Query 与在线评测及历史授权 app/kbase/search、evaluation；实际 Go 入口。
 - [X] T007 [US2] 在冻结的 20 条真实基准上验证全部命中及分数。
 ## US1
 - [X] T008 [US1] 团队知识库成员权限与 Token 管理 API。

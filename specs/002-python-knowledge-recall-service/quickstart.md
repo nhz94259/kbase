@@ -5,12 +5,12 @@
 在项目根目录执行。当前本机已有 Python 3.10 环境及所需模型缓存。新环境先安装依赖。
 
 ```bash
-uv sync --project backend --python 3.10
+uv sync --project app --python 3.10
 cd web
 npm install
 npm run build:workspace
 cd ..
-backend/.venv/bin/python -m uvicorn knowledge_workspace.app:app --app-dir backend --host 127.0.0.1 --port 9380
+app/.venv/bin/python -m uvicorn knowledge_workspace.app:app --app-dir app --host 127.0.0.1 --port 9380
 ```
 
 构建完成后，仅启动 Python 服务即可访问 [K 知识平台](http://127.0.0.1:9380/knowledge-workspace)。
@@ -33,7 +33,7 @@ npm run dev:workspace -- --host 127.0.0.1 --port 9222 --strictPort
 全新空数据目录的首个账号由服务管理员从本机终端初始化：
 
 ```bash
-cd backend
+cd app
 .venv/bin/python -m knowledge_workspace.bootstrap --account admin --name 管理员
 ```
 
@@ -78,7 +78,7 @@ cd backend
 ## 复验命令
 
 ```bash
-cd backend
+cd app
 WORKSPACE_MODEL_LOCAL_ONLY=1 WORKSPACE_RUN_MODEL_TESTS=1 .venv/bin/python -m pytest -q
 cd ../web
 npm run type-check
@@ -160,7 +160,7 @@ npm run build:workspace
 
 ## 后端按功能分层与通用召回
 
-后端现位于 `backend/`，前端位于 `web/`。算法链路、模型 Provider 输入输出约定、环境变量与通用 Query 调用方式见 [项目开发文档](../../docs/kbase/README.md)。在线评测与 Query API 共用权限过滤、BM25/向量双路召回、RRF 初排序和模型重排序。
+后端现位于 `app/`，前端位于 `web/`。算法链路、模型 Provider 输入输出约定、环境变量与通用 Query 调用方式见 [项目开发文档](../../docs/kbase/README.md)。在线评测与 Query API 共用权限过滤、BM25/向量双路召回、RRF 初排序和模型重排序。
 
 - 22 项 Python 测试（含真实本地模型与独立 Provider 接口）、前端类型检查、workspace 生产构建及浏览器原有 78 篇京东售后文档与 20 条评测记录回看通过。
 - 使用通用 Query 对 20 条售后问题重新召回。所有 Top 5 片段、排名、原文及 100 个分数完全一致，Top 1 90%、Top 5 100%。PDF 图片位置及原图读取通过。详见 [召回质量基线](../../docs/kbase/retrieval-regression.md)。

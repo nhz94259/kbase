@@ -9,12 +9,12 @@ bash build.sh --kbase
 bin/kbase_server -listen 127.0.0.1:9380 -workers 1
 ```
 
-访问 [KBase](http://127.0.0.1:9380/knowledge-workspace)。首次安装可使用 `-init-admin`，现有 PostgreSQL v12 账号及索引直接读取。对话能力配置 `WORKSPACE_CHAT_URL`、`WORKSPACE_CHAT_MODEL` 和可选密钥。可通过 `WORKSPACE_CHAT_MAX_TOKENS` 设置生成 Token 上限（默认 2048），通过 `WORKSPACE_CHAT_REASONING_EFFORT` 向支持该参数的模型指定推理深度（默认由模型服务决定）。
+访问 [KBase](http://127.0.0.1:9380/knowledge-workspace)。首次安装可使用 `-init-admin`，现有 PostgreSQL v12 数据库在服务启动时自动升级至 v13，保留账号、原文和索引，并增加文档内容更新人及更新时间。对话能力配置 `WORKSPACE_CHAT_URL`、`WORKSPACE_CHAT_MODEL` 和可选密钥。可通过 `WORKSPACE_CHAT_MAX_TOKENS` 设置生成 Token 上限（默认 2048），通过 `WORKSPACE_CHAT_REASONING_EFFORT` 向支持该参数的模型指定推理深度（默认由模型服务决定）。
 
 ```bash
-bash build.sh --test ./backend/kbase/...
+bash build.sh --test ./app/kbase/...
 # 对隔离环境执行真实 PostgreSQL、应用 API 与模型回归。
-bash build.sh --test-integration-go ./backend/kbase/ingestion ./backend/kbase/tests
+bash build.sh --test-integration-go ./app/kbase/ingestion ./app/kbase/tests
 ```
 
 历史迁移和固定召回基线由原有规格记录。当前 Python 测试覆盖独立模型服务、分布式容量管理和模型 Provider 合同。Go 回归覆盖应用入口、队列、共享权限、文件和特色能力。详见 [007 验收](../../specs/007-go-kbase-migration/acceptance.md)。

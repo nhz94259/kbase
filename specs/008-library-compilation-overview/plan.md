@@ -6,7 +6,7 @@
 
 ## Technical Context
 
-Go + PostgreSQL，现有 `backend/kbase/features/compile`；React/TypeScript 现有工作台和 ArtifactForceGraph，原 Embedding 与 Rerank 服务。数据来自当前 published_revision 的编译历史，选择最新的每文档每类型记录，通过轻量解析排除向量数组。
+Go + PostgreSQL，现有 `app/kbase/features/compile`；React/TypeScript 现有工作台和 ArtifactForceGraph，原 Embedding 与 Rerank 服务。数据来自当前 published_revision 的编译历史，选择最新的每文档每类型记录，通过轻量解析排除向量数组。
 
 ## Constitution Check
 
@@ -23,10 +23,10 @@ Go + PostgreSQL，现有 `backend/kbase/features/compile`；React/TypeScript 现
 
 ### Source Code (repository root)
 
-- `backend/kbase/features/compile/library.go` 只读聚合及授权查询。
-- `backend/kbase/features/compile/library_test.go` 聚合、来源及悬空关系测试。
-- `backend/kbase/features/compile/compile.go` 注册聚合接口，单篇历史可选文档过滤。
-- `backend/kbase/tests/api_integration_test.go` 检查跨团队聚合访问。
+- `app/kbase/features/compile/library.go` 只读聚合及授权查询。
+- `app/kbase/features/compile/library_test.go` 聚合、来源及悬空关系测试。
+- `app/kbase/features/compile/compile.go` 注册聚合接口，单篇历史可选文档过滤。
+- `app/kbase/tests/api_integration_test.go` 检查跨团队聚合访问。
 - `web/src/pages/knowledge-workspace/features/library-compilation.tsx` 全库树、图谱、覆盖率和来源详情。
 - `web/src/pages/knowledge-workspace/features/compilation.tsx` 全库/单篇切换，共享知识库选择。
 

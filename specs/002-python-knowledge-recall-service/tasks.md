@@ -7,30 +7,30 @@ description: "Python knowledge recall product implementation"
 ## Phase 1: Setup
 
 - [x] T001 Inspect approved UI, existing contracts, Python dependencies, and previous runtime.
-- [x] T002 Create independent product package in `backend/pyproject.toml`.
+- [x] T002 Create independent product package in `app/pyproject.toml`.
 
 ## Phase 2: Foundational
 
-- [x] T003 Add SQLite schema, transaction helpers and common response contract in `backend/knowledge_workspace/core/database.py` and `core/common.py` according to data-model.md.
-- [x] T004 Wire FastAPI application lifecycle, exception responses, startup and health in `backend/knowledge_workspace/app.py`.
+- [x] T003 Add SQLite schema, transaction helpers and common response contract in `app/knowledge_workspace/core/database.py` and `core/common.py` according to data-model.md.
+- [x] T004 Wire FastAPI application lifecycle, exception responses, startup and health in `app/knowledge_workspace/app.py`.
 
 ## Phase 3: User Story 1 — Teams, libraries, membership
 
-- [x] T005 [P] [US1] Implement administrator-created member accounts, login, sessions and authorization in `backend/knowledge_workspace/access/` for User, Session, Team, Member and Library constraints in data-model.md.
-- [x] T006 [US1] Implement team, member and library endpoints, role boundaries and app-level authentication; test real access in `backend/tests/`.
+- [x] T005 [P] [US1] Implement administrator-created member accounts, login, sessions and authorization in `app/knowledge_workspace/access/` for User, Session, Team, Member and Library constraints in data-model.md.
+- [x] T006 [US1] Implement team, member and library endpoints, role boundaries and app-level authentication; test real access in `app/tests/`.
 - [x] T007 [P] [US1] Wire product entry, login, logout, and existing five screens in `web/src/routes.workspace.tsx` and `web/src/pages/knowledge-workspace/`, preserving approved interactions.
 
 ## Phase 4: User Story 2 — Ingestion
 
-- [x] T008 [P] [US2] Implement actual uploads, parsers and image extraction in `backend/knowledge_workspace/ingestion/` and `documents/`, respecting Document, Image and Chunk data-model fields.
-- [x] T009 [US2] Persist durable worker queue, progress, failures, index vectors and document/image reads scoped to membership in `backend/knowledge_workspace/documents/` and `ingestion/`.
+- [x] T008 [P] [US2] Implement actual uploads, parsers and image extraction in `app/knowledge_workspace/ingestion/` and `documents/`, respecting Document, Image and Chunk data-model fields.
+- [x] T009 [US2] Persist durable worker queue, progress, failures, index vectors and document/image reads scoped to membership in `app/knowledge_workspace/documents/` and `ingestion/`.
 - [x] T010 [US2] Validate multi-file, directory selection, supported format parsing and failure handling through existing product UI.
 
 ## Phase 5: User Story 3 — Retrieval and evaluation
 
-- [x] T011 [P] [US3] Implement real normalized embedding and rerank inference in `backend/knowledge_workspace/algorithms/`; persist model identity per Chunk from data-model.md.
-- [x] T012 [US3] Implement actual lexical/vector candidate selection, ranking, source/image projection and evaluation history in `backend/knowledge_workspace/search/`, `algorithms/` and `evaluation/`; enforce all Evaluation and Chunk scope fields.
-- [x] T013 [US3] Run targeted authorization, history and actual semantic model tests in `backend/tests/`.
+- [x] T011 [P] [US3] Implement real normalized embedding and rerank inference in `app/knowledge_workspace/algorithms/`; persist model identity per Chunk from data-model.md.
+- [x] T012 [US3] Implement actual lexical/vector candidate selection, ranking, source/image projection and evaluation history in `app/knowledge_workspace/search/`, `algorithms/` and `evaluation/`; enforce all Evaluation and Chunk scope fields.
+- [x] T013 [US3] Run targeted authorization, history and actual semantic model tests in `app/tests/`.
 
 ## Final Phase
 
@@ -51,7 +51,7 @@ all related endpoints. No previous Go source or user data is deleted.
 - [x] T023 Validate the redesigned document experience in Chrome and record screenshots and API tests.
 - [x] T024 Implement remote carets, selections and source line indicators for the shared draft, and verify them with independent editor accounts in Chrome.
 
-- [x] T025 Organize the Python product under `backend/` by feature and group workspace React modules under `web/`, preserving storage and UI routes.
+- [x] T025 Organize the Python product under `app/` by feature and group workspace React modules under `web/`, preserving storage and UI routes.
 - [x] T026 Extract independent embedding and reranking provider contracts, hybrid retrieval, rank fusion and reranking modules, and expose an authorized generic Query API shared with online evaluation.
 
 - [x] T027 Implement per-library API Token creation, list, expiration, revocation, and strict external Query/image authorization; add a management dialog and API usage instructions.

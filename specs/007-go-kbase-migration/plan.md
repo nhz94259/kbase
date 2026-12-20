@@ -20,7 +20,7 @@
 ## Project Structure
 
 ```text
-backend/
+app/
   kbase/
     core/                 Go 应用的持久化、鉴权和公共合同
     algorithms/           BM25 / dense / RRF / rerank

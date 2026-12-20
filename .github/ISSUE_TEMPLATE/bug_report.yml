@@ -40,7 +40,6 @@ body:
       options:
         - Web UI
         - HTTP API
-        - Python SDK
         - CLI
         - Desktop app
         - Ingestion and parsing

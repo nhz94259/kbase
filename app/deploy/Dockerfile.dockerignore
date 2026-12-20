@@ -1,0 +1,7 @@
+**
+!app/
+!app/pyproject.toml
+!app/knowledge_workspace/
+!app/knowledge_workspace/**
+**/__pycache__/
+**/*.pyc

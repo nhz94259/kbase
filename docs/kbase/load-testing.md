@@ -26,6 +26,6 @@ Apple M1 Pro、10 核、16 GiB，单机真实 PostgreSQL、Nginx、1/2/4 应用�
 - [完整验收报告](../../specs/006-mixed-load-acceptance/acceptance.md)
 - [逐场景结果 CSV](../../specs/006-mixed-load-acceptance/results/comparison.csv)
 - [详细 JSON](../../specs/006-mixed-load-acceptance/results/summary.json)
-- [真实压测命令和脚本](../../backend/benchmarks/README.md)
+- [真实压测命令和脚本](../../app/benchmarks/README.md)
 
 这些数值对应本机实际模型与 78 文档固定查询集合，负载每场景为 20–24 条查询、测试一次，不能直接推算大索引或 GPU 生产容量。目标环境需要独立设置 SLA、模型预算和长时间压力矩阵。

@@ -5,7 +5,7 @@
 - [x] T002 Create plan, research, data model, and result contracts.
 
 ## US1
-- [x] T003 [US1] Implement load runner and integrity/quality metric functions in backend/benchmarks/mixed_load.py.
+- [x] T003 [US1] Implement load runner and integrity/quality metric functions in app/benchmarks/mixed_load.py.
 - [x] T004 [US1] Provision isolated database, model services, independent app replica processes and Nginx ingress.
 - [x] T005 [US1] Execute warm query-only reference and 1/2/4 replica comparison; record request, queue, and resource evidence.
 

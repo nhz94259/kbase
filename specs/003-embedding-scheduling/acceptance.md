@@ -5,11 +5,11 @@
 ## 自动化验证
 
 ```bash
-cd backend
+cd app
 WORKSPACE_MODEL_LOCAL_ONLY=1 WORKSPACE_RUN_MODEL_TESTS=1 .venv/bin/python -m pytest -q --tb=short
 ```
 
-实际结果 46 passed，包含新增 23 项调度验收用例及既有 23 项认证、文件、协作、Provider 和真实模型测试。新增用例位于 `backend/tests/test_embedding_scheduling.py`；受控模型响应仅用于确定性验证容量与故障恢复，真实 BGE 模型测试也全部通过。
+实际结果 46 passed，包含新增 23 项调度验收用例及既有 23 项认证、文件、协作、Provider 和真实模型测试。新增用例位于 `app/tests/test_embedding_scheduling.py`；受控模型响应仅用于确定性验证容量与故障恢复，真实 BGE 模型测试也全部通过。
 
 | 验收场景 | 证据 | 结果 |
 |---|---|---|

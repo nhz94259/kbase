@@ -14,9 +14,9 @@ PASS: authorized real API requests, no changes to UI, no new production persiste
 
 ## Source structure
 
-- backend/benchmarks/mixed_load.py: real HTTP workload, metrics, integrity and quality checks.
-- backend/benchmarks/README.md: reproducibility, arguments, reporting semantics.
-- backend/tests/test_load_metrics.py: deterministic tests of metric and quality aggregation.
+- app/benchmarks/mixed_load.py: real HTTP workload, metrics, integrity and quality checks.
+- app/benchmarks/README.md: reproducibility, arguments, reporting semantics.
+- app/tests/test_load_metrics.py: deterministic tests of metric and quality aggregation.
 - specs/006-mixed-load-acceptance/: spec, plan, tasks and measured acceptance.
 - docs/kbase/load-testing.md: operational capacity and limitations.
 

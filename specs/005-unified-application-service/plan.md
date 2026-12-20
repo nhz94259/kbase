@@ -14,11 +14,11 @@ PASS — approved UI unchanged; team/library authorization reused; real persiste
 
 ## Project Structure
 
-- `backend/knowledge_workspace/app.py` — complete application entry
-- `backend/knowledge_workspace/ingestion/worker.py` — in-process independent stage pools
-- `backend/knowledge_workspace/services/model_client.py` — existing authenticated model RPC
-- `backend/deploy/{compose.yaml,nginx.conf}` — app replicas, two model deployments, infrastructure
-- `backend/tests/test_distributed.py` — PostgreSQL, process and replica acceptance
+- `app/knowledge_workspace/app.py` — complete application entry
+- `app/knowledge_workspace/ingestion/worker.py` — in-process independent stage pools
+- `app/knowledge_workspace/services/model_client.py` — existing authenticated model RPC
+- `app/deploy/{compose.yaml,nginx.conf}` — app replicas, two model deployments, infrastructure
+- `app/tests/test_distributed.py` — PostgreSQL, process and replica acceptance
 - `docs/kbase/` — current operational instructions
 
 ## Implementation & validation
