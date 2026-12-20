@@ -339,7 +339,7 @@ export function MembersPage({
   return (
     <>
       <PageHeading
-        title={w('团队成员与权限')}
+        title={w('团队权限')}
         description={w('为当前团队分配成员角色与文档库访问权限。')}
         action={
           canAdmin(team) && (

@@ -1,1 +1,0 @@
-"""Collaboration feature of KBase."""

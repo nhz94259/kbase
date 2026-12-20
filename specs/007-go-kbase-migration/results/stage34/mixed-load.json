@@ -1,0 +1,578 @@
+[
+  {
+    "label": "stage34-query-only",
+    "app_replicas": 1,
+    "models": {
+      "embedding_loaded": true,
+      "embedding_mode": "local",
+      "embedding_model": "BAAI/bge-small-zh-v1.5",
+      "mode": "distributed",
+      "rerank_loaded": true,
+      "rerank_mode": "local",
+      "rerank_model": "BAAI/bge-reranker-base"
+    },
+    "documents_requested": 0,
+    "upload_concurrency": 16,
+    "query_concurrency": 4,
+    "upload_success": 0,
+    "queries": 20,
+    "query_success": 20,
+    "quality_passes": 20,
+    "baseline_passes": 20,
+    "max_baseline_score_error": 0.0,
+    "query_overlap": 0,
+    "upload_latency": {
+      "count": 0,
+      "p50_s": null,
+      "p95_s": null,
+      "p99_s": null,
+      "max_s": null,
+      "mean_s": null
+    },
+    "query_latency": {
+      "count": 20,
+      "p50_s": 20.08498829200107,
+      "p95_s": 20.597750041997642,
+      "p99_s": 22.050750833004713,
+      "max_s": 22.050750833004713,
+      "mean_s": 18.96089585404916
+    },
+    "jd_query_latency": {
+      "count": 20,
+      "p50_s": 20.08498829200107,
+      "p95_s": 20.597750041997642,
+      "p99_s": 22.050750833004713,
+      "max_s": 22.050750833004713,
+      "mean_s": 18.96089585404916
+    },
+    "index_latency": {
+      "count": 0,
+      "p50_s": null,
+      "p95_s": null,
+      "p99_s": null,
+      "max_s": null,
+      "mean_s": null
+    },
+    "upload_per_s": 0.0,
+    "query_per_s": 0.1957757874368272,
+    "indexed_docs_per_s": 0,
+    "indexed_chunks_per_s": 0,
+    "indexing_s": 0.0,
+    "query_window_s": 102.15767875000165,
+    "makespan_s": 103.26509987499594,
+    "scene_s": 103.36995454200223,
+    "peak_queue": 0,
+    "peak_running": 0,
+    "peak_parse_queue": 0,
+    "peak_embed_queue": 0,
+    "peak_oldest_wait_s": 0,
+    "peak_model_waiters": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "peak_model_permits": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "model_limits": {
+      "embedding": 1,
+      "rerank": 1
+    },
+    "peak_retried_docs": 0,
+    "peak_pg_connections": 5,
+    "resource": {
+      "app": {
+        "peak_rss_mib": 59.5,
+        "peak_cpu_percent": 16.6,
+        "mean_cpu_percent": 0.29320388349514603
+      },
+      "embedding": {
+        "peak_rss_mib": 136.84375,
+        "peak_cpu_percent": 8.6,
+        "mean_cpu_percent": 0.38834951456310673
+      },
+      "rerank": {
+        "peak_rss_mib": 888.421875,
+        "peak_cpu_percent": 201.8,
+        "mean_cpu_percent": 185.2339805825242
+      }
+    },
+    "sample_interval_s": 1,
+    "sample_count": 103,
+    "index_integrity": null,
+    "errors": [],
+    "pass": true
+  },
+  {
+    "label": "stage34-app-1",
+    "app_replicas": 1,
+    "models": {
+      "embedding_loaded": true,
+      "embedding_mode": "local",
+      "embedding_model": "BAAI/bge-small-zh-v1.5",
+      "mode": "distributed",
+      "rerank_loaded": true,
+      "rerank_mode": "local",
+      "rerank_model": "BAAI/bge-reranker-base"
+    },
+    "documents_requested": 128,
+    "upload_concurrency": 16,
+    "query_concurrency": 4,
+    "upload_success": 128,
+    "queries": 24,
+    "query_success": 24,
+    "quality_passes": 24,
+    "baseline_passes": 20,
+    "max_baseline_score_error": 0.0,
+    "query_overlap": 8,
+    "upload_latency": {
+      "count": 128,
+      "p50_s": 0.05548812500637723,
+      "p95_s": 0.07754524999472778,
+      "p99_s": 0.09643629100173712,
+      "max_s": 0.10639941599947633,
+      "mean_s": 0.059950280687758095
+    },
+    "query_latency": {
+      "count": 24,
+      "p50_s": 20.977859458005696,
+      "p95_s": 33.15645404099632,
+      "p99_s": 35.063311917001556,
+      "max_s": 35.063311917001556,
+      "mean_s": 21.575434953124994
+    },
+    "jd_query_latency": {
+      "count": 20,
+      "p50_s": 20.977859458005696,
+      "p95_s": 33.15645404099632,
+      "p99_s": 35.063311917001556,
+      "max_s": 35.063311917001556,
+      "mean_s": 22.16826902085013
+    },
+    "index_latency": {
+      "count": 128,
+      "p50_s": 11.878093957901001,
+      "p95_s": 21.814790964126587,
+      "p99_s": 22.808650016784668,
+      "max_s": 23.807419061660767,
+      "mean_s": 12.019611783325672
+    },
+    "upload_per_s": 251.65533868424905,
+    "query_per_s": 0.1738455003026422,
+    "indexed_docs_per_s": 5.264716049797497,
+    "indexed_chunks_per_s": 10.529432099594993,
+    "indexing_s": 24.312802207998175,
+    "query_window_s": 138.05361633300345,
+    "makespan_s": 140.22899725000025,
+    "scene_s": 140.87377087499772,
+    "peak_queue": 122,
+    "peak_running": 1,
+    "peak_parse_queue": 122,
+    "peak_embed_queue": 0,
+    "peak_oldest_wait_s": 21.793824911117554,
+    "peak_model_waiters": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "peak_model_permits": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "model_limits": {
+      "embedding": 1,
+      "rerank": 1
+    },
+    "peak_retried_docs": 0,
+    "peak_pg_connections": 11,
+    "resource": {
+      "app": {
+        "peak_rss_mib": 70.453125,
+        "peak_cpu_percent": 5.9,
+        "mean_cpu_percent": 0.5333333333333331
+      },
+      "embedding": {
+        "peak_rss_mib": 347.1875,
+        "peak_cpu_percent": 104.6,
+        "mean_cpu_percent": 15.981159420289838
+      },
+      "rerank": {
+        "peak_rss_mib": 1032.390625,
+        "peak_cpu_percent": 205.6,
+        "mean_cpu_percent": 173.70362318840586
+      }
+    },
+    "sample_interval_s": 1,
+    "sample_count": 138,
+    "index_integrity": {
+      "pass": true,
+      "documents": 128,
+      "chunks": 256,
+      "valid_vectors": 256,
+      "exact_file_hashes": true,
+      "published_revisions": true,
+      "unique_document_ordinals": true,
+      "remaining": {
+        "parsed": 0,
+        "checkpoints": 0,
+        "waiters": 0,
+        "permits": 0
+      }
+    },
+    "errors": [],
+    "pass": true
+  },
+  {
+    "label": "stage34-app-2",
+    "app_replicas": 2,
+    "models": {
+      "embedding_loaded": true,
+      "embedding_mode": "local",
+      "embedding_model": "BAAI/bge-small-zh-v1.5",
+      "mode": "distributed",
+      "rerank_loaded": true,
+      "rerank_mode": "local",
+      "rerank_model": "BAAI/bge-reranker-base"
+    },
+    "documents_requested": 128,
+    "upload_concurrency": 16,
+    "query_concurrency": 4,
+    "upload_success": 128,
+    "queries": 24,
+    "query_success": 24,
+    "quality_passes": 24,
+    "baseline_passes": 20,
+    "max_baseline_score_error": 0.0,
+    "query_overlap": 8,
+    "upload_latency": {
+      "count": 128,
+      "p50_s": 0.08341112500056624,
+      "p95_s": 0.10875037500227336,
+      "p99_s": 0.12144475000241073,
+      "max_s": 0.1268471670045983,
+      "mean_s": 0.08159754007027686
+    },
+    "query_latency": {
+      "count": 24,
+      "p50_s": 20.363416749998578,
+      "p95_s": 22.603540999996767,
+      "p99_s": 22.88398666700232,
+      "max_s": 22.88398666700232,
+      "mean_s": 19.27503069433381
+    },
+    "jd_query_latency": {
+      "count": 20,
+      "p50_s": 20.41622666600597,
+      "p95_s": 21.45620300000155,
+      "p99_s": 22.88398666700232,
+      "max_s": 22.88398666700232,
+      "mean_s": 19.55884360610071
+    },
+    "index_latency": {
+      "count": 128,
+      "p50_s": 12.883641719818115,
+      "p95_s": 22.751702070236206,
+      "p99_s": 23.749492406845093,
+      "max_s": 24.75489616394043,
+      "mean_s": 12.920432049781084
+    },
+    "upload_per_s": 187.20067781703116,
+    "query_per_s": 0.1943117196626366,
+    "indexed_docs_per_s": 5.0323626045537475,
+    "indexed_chunks_per_s": 10.064725209107495,
+    "indexing_s": 25.435369042003003,
+    "query_window_s": 123.51287941699411,
+    "makespan_s": 125.68719237500045,
+    "scene_s": 126.15658704200177,
+    "peak_queue": 122,
+    "peak_running": 2,
+    "peak_parse_queue": 122,
+    "peak_embed_queue": 0,
+    "peak_oldest_wait_s": 22.725471019744873,
+    "peak_model_waiters": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "peak_model_permits": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "model_limits": {
+      "embedding": 1,
+      "rerank": 1
+    },
+    "peak_retried_docs": 0,
+    "peak_pg_connections": 21,
+    "resource": {
+      "app": {
+        "peak_rss_mib": 118.703125,
+        "peak_cpu_percent": 11.7,
+        "mean_cpu_percent": 0.7629032258064505
+      },
+      "embedding": {
+        "peak_rss_mib": 306.28125,
+        "peak_cpu_percent": 119.8,
+        "mean_cpu_percent": 19.43629032258065
+      },
+      "rerank": {
+        "peak_rss_mib": 914.671875,
+        "peak_cpu_percent": 200.8,
+        "mean_cpu_percent": 182.73387096774192
+      }
+    },
+    "sample_interval_s": 1,
+    "sample_count": 124,
+    "index_integrity": {
+      "pass": true,
+      "documents": 128,
+      "chunks": 256,
+      "valid_vectors": 256,
+      "exact_file_hashes": true,
+      "published_revisions": true,
+      "unique_document_ordinals": true,
+      "remaining": {
+        "parsed": 0,
+        "checkpoints": 0,
+        "waiters": 0,
+        "permits": 0
+      }
+    },
+    "errors": [],
+    "pass": true
+  },
+  {
+    "label": "stage34-app-4",
+    "app_replicas": 4,
+    "models": {
+      "embedding_loaded": true,
+      "embedding_mode": "local",
+      "embedding_model": "BAAI/bge-small-zh-v1.5",
+      "mode": "distributed",
+      "rerank_loaded": true,
+      "rerank_mode": "local",
+      "rerank_model": "BAAI/bge-reranker-base"
+    },
+    "documents_requested": 128,
+    "upload_concurrency": 16,
+    "query_concurrency": 4,
+    "upload_success": 128,
+    "queries": 24,
+    "query_success": 24,
+    "quality_passes": 24,
+    "baseline_passes": 20,
+    "max_baseline_score_error": 0.0,
+    "query_overlap": 8,
+    "upload_latency": {
+      "count": 128,
+      "p50_s": 0.10880420800094726,
+      "p95_s": 0.15825683400180424,
+      "p99_s": 0.16845508400001563,
+      "max_s": 0.17654449999827193,
+      "mean_s": 0.1134725267498311
+    },
+    "query_latency": {
+      "count": 24,
+      "p50_s": 20.498346166001284,
+      "p95_s": 29.21094570800051,
+      "p99_s": 34.99543983399781,
+      "max_s": 34.99543983399781,
+      "mean_s": 21.611799448000966
+    },
+    "jd_query_latency": {
+      "count": 20,
+      "p50_s": 20.498346166001284,
+      "p95_s": 29.21094570800051,
+      "p99_s": 34.99543983399781,
+      "max_s": 34.99543983399781,
+      "mean_s": 21.831502718800767
+    },
+    "index_latency": {
+      "count": 128,
+      "p50_s": 24.338597059249878,
+      "p95_s": 35.29676008224487,
+      "p99_s": 36.26377296447754,
+      "max_s": 36.26831316947937,
+      "mean_s": 22.47537212073803
+    },
+    "upload_per_s": 133.16156420976645,
+    "query_per_s": 0.17391667262267024,
+    "indexed_docs_per_s": 3.4411561090595675,
+    "indexed_chunks_per_s": 6.882312218119135,
+    "indexing_s": 37.196801291000156,
+    "query_window_s": 137.99712033400283,
+    "makespan_s": 140.19251087500015,
+    "scene_s": 140.59921008299716,
+    "peak_queue": 120,
+    "peak_running": 4,
+    "peak_parse_queue": 120,
+    "peak_embed_queue": 0,
+    "peak_oldest_wait_s": 35.230499029159546,
+    "peak_model_waiters": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "peak_model_permits": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "model_limits": {
+      "embedding": 1,
+      "rerank": 1
+    },
+    "peak_retried_docs": 0,
+    "peak_pg_connections": 41,
+    "resource": {
+      "app": {
+        "peak_rss_mib": 233.203125,
+        "peak_cpu_percent": 23.200000000000003,
+        "mean_cpu_percent": 1.1231884057971013
+      },
+      "embedding": {
+        "peak_rss_mib": 326.625,
+        "peak_cpu_percent": 128.6,
+        "mean_cpu_percent": 21.474637681159418
+      },
+      "rerank": {
+        "peak_rss_mib": 1013.28125,
+        "peak_cpu_percent": 202.4,
+        "mean_cpu_percent": 165.95000000000005
+      }
+    },
+    "sample_interval_s": 1,
+    "sample_count": 138,
+    "index_integrity": {
+      "pass": true,
+      "documents": 128,
+      "chunks": 256,
+      "valid_vectors": 256,
+      "exact_file_hashes": true,
+      "published_revisions": true,
+      "unique_document_ordinals": true,
+      "remaining": {
+        "parsed": 0,
+        "checkpoints": 0,
+        "waiters": 0,
+        "permits": 0
+      }
+    },
+    "errors": [],
+    "pass": true
+  },
+  {
+    "label": "stage34-burst-app-4",
+    "app_replicas": 4,
+    "models": {
+      "embedding_loaded": true,
+      "embedding_mode": "local",
+      "embedding_model": "BAAI/bge-small-zh-v1.5",
+      "mode": "distributed",
+      "rerank_loaded": true,
+      "rerank_mode": "local",
+      "rerank_model": "BAAI/bge-reranker-base"
+    },
+    "documents_requested": 256,
+    "upload_concurrency": 32,
+    "query_concurrency": 8,
+    "upload_success": 256,
+    "queries": 24,
+    "query_success": 24,
+    "quality_passes": 24,
+    "baseline_passes": 20,
+    "max_baseline_score_error": 0.0,
+    "query_overlap": 18,
+    "upload_latency": {
+      "count": 256,
+      "p50_s": 0.1913785420038039,
+      "p95_s": 0.3265250839976943,
+      "p99_s": 0.3438632909965236,
+      "max_s": 0.3479232919999049,
+      "mean_s": 0.20142490330835017
+    },
+    "query_latency": {
+      "count": 24,
+      "p50_s": 41.70433366699581,
+      "p95_s": 47.5480165830013,
+      "p99_s": 48.89461320800183,
+      "max_s": 48.89461320800183,
+      "mean_s": 35.740889161374376
+    },
+    "jd_query_latency": {
+      "count": 20,
+      "p50_s": 41.70433366699581,
+      "p95_s": 47.5480165830013,
+      "p99_s": 48.89461320800183,
+      "max_s": 48.89461320800183,
+      "mean_s": 37.956554395799685
+    },
+    "index_latency": {
+      "count": 256,
+      "p50_s": 27.76570701599121,
+      "p95_s": 51.288283824920654,
+      "p99_s": 53.23601698875427,
+      "max_s": 53.24785017967224,
+      "mean_s": 27.760456810705364
+    },
+    "upload_per_s": 146.22392765758846,
+    "query_per_s": 0.19216935449525457,
+    "indexed_docs_per_s": 4.657048229825275,
+    "indexed_chunks_per_s": 9.31409645965055,
+    "indexing_s": 54.97044208399893,
+    "query_window_s": 124.88984033399902,
+    "makespan_s": 127.07093304199952,
+    "scene_s": 127.90950941600022,
+    "peak_queue": 248,
+    "peak_running": 4,
+    "peak_parse_queue": 248,
+    "peak_embed_queue": 0,
+    "peak_oldest_wait_s": 51.23842477798462,
+    "peak_model_waiters": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "peak_model_permits": {
+      "embedding": 0,
+      "rerank": 0
+    },
+    "model_limits": {
+      "embedding": 1,
+      "rerank": 1
+    },
+    "peak_retried_docs": 0,
+    "peak_pg_connections": 41,
+    "resource": {
+      "app": {
+        "peak_rss_mib": 217.828125,
+        "peak_cpu_percent": 36.5,
+        "mean_cpu_percent": 1.5206349206349195
+      },
+      "embedding": {
+        "peak_rss_mib": 306.78125,
+        "peak_cpu_percent": 129.8,
+        "mean_cpu_percent": 42.59047619047618
+      },
+      "rerank": {
+        "peak_rss_mib": 978.359375,
+        "peak_cpu_percent": 236.2,
+        "mean_cpu_percent": 197.29365079365073
+      }
+    },
+    "sample_interval_s": 1,
+    "sample_count": 126,
+    "index_integrity": {
+      "pass": true,
+      "documents": 256,
+      "chunks": 512,
+      "valid_vectors": 512,
+      "exact_file_hashes": true,
+      "published_revisions": true,
+      "unique_document_ordinals": true,
+      "remaining": {
+        "parsed": 0,
+        "checkpoints": 0,
+        "waiters": 0,
+        "permits": 0
+      }
+    },
+    "errors": [],
+    "pass": true
+  }
+]

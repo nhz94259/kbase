@@ -14,7 +14,6 @@
  *  limitations under the License.
  */
 
-import { IS_DESKTOP_BUILD } from '@/constants/build-target';
 import {
   AdminAuthorization,
   AdminToken,
@@ -120,7 +119,6 @@ export default storage;
 
 // Will not jump to the login page
 export function redirectToLogin() {
-  if (IS_DESKTOP_BUILD) return;
   if (location.pathname === '/knowledge-workspace' && location.search) {
     const params = new URLSearchParams({
       returnTo: location.pathname + location.search,

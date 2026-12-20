@@ -92,9 +92,7 @@ pre-commit:
 
 # CI-only hook. Local commits deliberately do not lint or format web/: the
 # toolchain is a Node dependency that backend contributors have no other reason
-# to install. sep-tests.yml runs `lefthook run web-checks` on the files a pull
-# request changed, and that run is what blocks. To get the same feedback by
-# hand, run `npm run lint` / `npm run format` from web/.
+# to install. Run `lefthook run web-checks` or `npm run lint` / `npm run format` from web/ when changing the frontend.
 web-checks:
   # Sequential: on a cold cache both jobs would otherwise run the same
   # `npm install --prefix` into the same directory at once. Piped, the first one
@@ -103,7 +101,7 @@ web-checks:
   jobs:
     - name: web-oxfmt
       glob: "web/**/*.{css,less,json,js,jsx,ts,tsx}"
-      exclude: &web_exclude ["web/**/*.min.js", "web/**/*.min.css", "web/package-lock.json", "web/node_modules/**", "web/.next/**", "web/dist/**"]
+      exclude: &web_exclude ["web/**/*.min.js", "web/**/*.min.css", "web/package-lock.json", "web/node_modules/**", "web/.next/**", "web/dist-workspace/**"]
       root: "web/"
       run: '"$(../tools/hooks/web_tools.sh)/oxfmt" --check {files}'
     - name: web-oxlint

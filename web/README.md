@@ -1,43 +1,16 @@
-## Install front-end dependencies
+# KBase Web
 
 ```bash
 npm install
+npm run dev:workspace
 ```
 
-## Launch front-end
+在 Go 应用监听 9380 后，打开 `http://localhost:9222/knowledge-workspace`。
 
 ```bash
-npm run dev
+npm run build:workspace
+npm run type-check
+npm test
 ```
 
-_The following output confirms a successful launch of the system:_
-
-![](https://github.com/user-attachments/assets/0daf462c-a24d-4496-a66f-92533534e187)
-
-## Login to RAGFlow web UI
-
-Open your browser and navigate to:
-
-```bash
-http://localhost:9222 or http://[YOUR_MACHINE_IP]:9222
-```
-
-_Replace `[YOUR_MACHINE_IP]` with your actual machine IP address (e.g., `http://192.168.1.49:9222`)._
-
-## Login to RAGFlow web admin UI
-
-Open your browser and navigate to:
-
-```bash
-http://localhost:9222/admin or http://[YOUR_MACHINE_IP]:9222/admin
-```
-
-_Replace `[YOUR_MACHINE_IP]` with your actual machine IP address (e.g., `http://192.168.1.49:9222/admin`)._
-
-## Shutdown front-end
-
-Ctrl + C or
-
-```bash
-kill -f "vite"
-```
+构建结果写入 `dist-workspace`，由 Go 应用直接提供静态资源。

@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import time
 
 import httpx
@@ -49,6 +48,7 @@ def main():
     parser.add_argument("--gateway-name", default="kbase-load-006-gateway")
     parser.add_argument("--scenes", nargs="+", choices=[s[0] for s in SCENES])
     parser.add_argument("--label-prefix", default="")
+    parser.add_argument("--go-binary", default=str(REPO / "bin/kbase_server"), help="KBase Go application binary")
     args = parser.parse_args()
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -66,11 +66,10 @@ def main():
             port = args.app_start_port + i
             log = (output / f"app-{i+1}.log").open("w")
             logs.append(log)
+            command = [str(Path(args.go_binary).resolve()), "-listen", f"127.0.0.1:{port}", "-workers", "1"]
             process = subprocess.Popen(
-                [sys.executable, "-m", "uvicorn", "knowledge_workspace.app:app",
-                 "--app-dir", str(REPO / "backend"), "--host", "127.0.0.1",
-                 "--port", str(port), "--no-access-log"],
-                env={**os.environ, "WORKSPACE_SERVICE_ROLE": "app"}, stdout=log, stderr=subprocess.STDOUT,
+                command, cwd=REPO,
+                env=os.environ.copy(), stdout=log, stderr=subprocess.STDOUT,
             )
             processes.append(process)
             wait_health(f"http://127.0.0.1:{port}")

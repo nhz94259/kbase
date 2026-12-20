@@ -1,0 +1,142 @@
+[
+  {
+    "id": "01",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.142
+  },
+  {
+    "id": "02",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.106
+  },
+  {
+    "id": "03",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.024
+  },
+  {
+    "id": "04",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.838
+  },
+  {
+    "id": "05",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.871
+  },
+  {
+    "id": "06",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.809
+  },
+  {
+    "id": "07",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.161
+  },
+  {
+    "id": "08",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.161
+  },
+  {
+    "id": "09",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.924
+  },
+  {
+    "id": "10",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.995
+  },
+  {
+    "id": "11",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.197
+  },
+  {
+    "id": "12",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.213
+  },
+  {
+    "id": "13",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.958
+  },
+  {
+    "id": "14",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.105
+  },
+  {
+    "id": "15",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.969
+  },
+  {
+    "id": "16",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.304
+  },
+  {
+    "id": "17",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 4.922
+  },
+  {
+    "id": "18",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.135
+  },
+  {
+    "id": "19",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.002
+  },
+  {
+    "id": "20",
+    "same_order": true,
+    "same_snippets": true,
+    "max_score_error": 0.0,
+    "seconds": 5.06
+  }
+]

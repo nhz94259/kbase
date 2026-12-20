@@ -143,18 +143,8 @@ RUN --mount=type=cache,id=ragflow_npm,target=/root/.npm,sharing=locked \
 
 # Copy full web source and docs for the frontend build.
 COPY web web
-COPY docs docs
 RUN --mount=type=cache,id=ragflow_npm,target=/root/.npm,sharing=locked \
-    cd web && NODE_OPTIONS="--max-old-space-size=8192" VITE_BUILD_SOURCEMAP=false VITE_MINIFY=esbuild npm run build
-
-# Stamp the build version into /ragflow/VERSION. Requires git, which must be
-# preinstalled in the github_action_runner base image (the former apt-get install
-# git step was removed), and the host .git tree bound in at build time.
-RUN --mount=type=bind,source=.git,target=/ragflow/.git \
-    version_info=$(git describe --tags --match=v* --first-parent --always) && \
-    echo "$version_info" > /ragflow/VERSION
-
-
+    cd web && NODE_OPTIONS="--max-old-space-size=8192" VITE_BUILD_SOURCEMAP=false VITE_MINIFY=esbuild npm run build:workspace
 
 # Native static-lib cache supplied by CI as a named build context
 # (--build-context native-libs=<host cache dir>). Named contexts take priority
@@ -190,7 +180,7 @@ ENV GOPROXY="${GOPROXY:-https://goproxy.cn,https://proxy.golang.org,direct}"
 # Cache Go modules BEFORE copying source (mirrors the Dockerfile_ci fix):
 # copy only the manifests, download the full module graph into a persistent
 # BuildKit cache mount, then bring in source. GOMODCACHE/GOCACHE are pinned to the
-# mounted paths so `go mod download` and `build.sh --go` share the same cache and
+# mounted paths so `go mod download` and `build.sh --kbase` share the same cache and
 # dependencies are never re-fetched when only source changes.
 COPY go.mod go.sum ./
 # Retry the module download: Go module proxies occasionally drop the HTTP/2
@@ -210,6 +200,7 @@ RUN --mount=type=cache,id=ragflow_gomod,target=/root/.cache/gomod,sharing=locked
 
 COPY internal internal
 COPY cmd cmd
+COPY backend/kbase backend/kbase
 COPY build.sh build_ee.sh ./
 COPY tools/scripts tools/scripts
 COPY Dockerfile ./
@@ -258,51 +249,19 @@ RUN --mount=type=cache,id=ragflow_gomod,target=/root/.cache/gomod,sharing=locked
     else \
       export RAGFLOW_NATIVE_LIBS_DIR=/root/ragflow-native-libs; \
     fi; \
-    ./build.sh --go; \
+    ./build.sh --kbase; \
     mkdir -p /ragflow/analyzer-resource; \
     cp -aL bin/resource/{rag,opencc,wordnet} /ragflow/analyzer-resource/
 
 
-##### production stage
-FROM base AS production
-USER root
-
+##### KBase Go production stage
+FROM base AS kbase-production
 WORKDIR /ragflow
-
-# Copy the compiled Go backend binaries (set exec bits at copy time to avoid a redundant chmod layer)
-COPY --from=go-builder --chmod=755 /ragflow/bin/ragflow_server /ragflow/bin/ragflow_server
+COPY --from=go-builder --chmod=755 /ragflow/bin/kbase_server /ragflow/bin/kbase_server
 COPY --from=go-builder /ragflow/analyzer-resource /usr/share/infinity/resource
-
-ENV PYTHONPATH=/ragflow/
-
-COPY docker/service_conf.yaml.template ./conf/service_conf.yaml.template
-COPY --chmod=755 docker/entrypoint*.sh ./
-
-# Copy nginx configuration for frontend serving
-RUN mkdir -p /etc/nginx/conf.d /var/log/nginx
-
-COPY docker/nginx/nginx.conf docker/nginx/proxy.conf /etc/nginx/
-COPY docker/nginx/ragflow.conf /etc/nginx/conf.d/
-
-RUN rm -f /etc/nginx/sites-enabled/default
-
-
-COPY conf conf
-COPY internal/agent/templates agent/templates
-COPY internal/rag/res/ner.json internal/rag/res/synonym.json ./internal/rag/res/
-
-# Wiki page-structure presets read at runtime by the Go backend
-# (CompilationTemplateService.LoadWikiPresets).
 COPY internal/ingestion/knowledge_compile/templates ./internal/ingestion/knowledge_compile/templates
-
-
-# Copy compiled web pages
-COPY --from=web-builder /ragflow/web/dist /ragflow/web/dist
-
-# Copy version info
-COPY --from=web-builder /ragflow/VERSION /ragflow/VERSION
-
-# Set environment variables
-ENV HF_ENDPOINT=https://hf-mirror.com
-
-ENTRYPOINT ["./entrypoint.sh"]
+COPY --from=web-builder /ragflow/web/dist-workspace /ragflow/web/dist-workspace
+ENV WORKSPACE_UI_DIR=/ragflow/web/dist-workspace
+ENV WORKSPACE_DEEPDOC_MODEL_DIR=/ragflow/internal/rag/res/deepdoc
+ENTRYPOINT ["/ragflow/bin/kbase_server"]
+CMD ["-listen","0.0.0.0:9380","-workers","1"]

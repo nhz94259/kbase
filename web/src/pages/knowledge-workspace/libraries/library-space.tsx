@@ -35,6 +35,7 @@ import {
   Crosshair,
   FileText,
   MoreHorizontal,
+  Network,
   FolderInput,
   Download,
   Pencil,
@@ -141,6 +142,7 @@ function DirectoryContextMenu({
   onCreate,
   onAction,
   onImport,
+  onCompilation,
   editable,
   downloading,
   onDownload,
@@ -150,6 +152,7 @@ function DirectoryContextMenu({
   onCreate: (creation: Creation) => void;
   onAction: (action: DirectoryAction) => void;
   onImport: () => void;
+  onCompilation: (id: string) => void;
   editable: boolean;
   downloading: boolean;
   onDownload: (file: { id: string; name: string }) => void;
@@ -179,6 +182,12 @@ function DirectoryContextMenu({
   }
   function downloadOriginal() {
     if (menu?.target.file) onDownload(menu.target.file);
+  }
+  function openCompilation() {
+    if (menu?.target.file) {
+      restoreFocus.current = false;
+      onCompilation(menu.target.file.id);
+    }
   }
   function handleOpenChange(open: boolean) {
     if (!open) onClose();
@@ -248,14 +257,20 @@ function DirectoryContextMenu({
           </>
         )}
         {menu?.target.file && (
-          <DropdownMenuItem
-            justifyBetween={false}
-            disabled={downloading}
-            onSelect={downloadOriginal}
-          >
-            <Download />
-            {' ' + w('下载原文件') + ' '}
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem justifyBetween={false} onSelect={openCompilation}>
+              <Network />
+              {w('查看编译结果')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              justifyBetween={false}
+              disabled={downloading}
+              onSelect={downloadOriginal}
+            >
+              <Download />
+              {' ' + w('下载原文件') + ' '}
+            </DropdownMenuItem>
+          </>
         )}
         {editable && menu && !menu.target.action && (
           <DropdownMenuItem justifyBetween={false} onSelect={importDocuments}>
@@ -274,6 +289,7 @@ export function LibrarySpace({
   mode,
   selectedDocumentId,
   onOverview,
+  onCompilation,
   onLibraries,
   onManage,
   onMembers,
@@ -285,6 +301,7 @@ export function LibrarySpace({
   mode: 'documents' | 'import' | 'members' | 'manage';
   selectedDocumentId: string;
   onOverview: () => void;
+  onCompilation: (id: string) => void;
   onLibraries: () => void;
   onManage: () => void;
   onMembers: () => void;
@@ -504,6 +521,9 @@ export function LibrarySpace({
 
   function navigateOverview() {
     if (leaveEditor()) onOverview();
+  }
+  function navigateCompilation(id: string) {
+    if (leaveEditor()) onCompilation(id);
   }
   function openTokens() {
     setShowTokens(true);
@@ -1087,6 +1107,7 @@ export function LibrarySpace({
         onCreate={openCreation}
         onAction={openDirectoryAction}
         onImport={navigateImport}
+        onCompilation={navigateCompilation}
         editable={editable}
         downloading={download.isPending}
         onDownload={download.mutate}

@@ -53,11 +53,6 @@ NATIVE_LIBS_DIR="$(ragflow_native_libs_dir)"
 # Build directories
 CPP_DIR="$PROJECT_ROOT/internal/binding/cpp"
 BUILD_DIR="$CPP_DIR/cmake-build-release"
-# Desktop build: the same server and CLI entry points, compiled with the
-# `desktop` tag so the cache (pebbis), message queue (JetStream) and object
-# store (S3 gateway) run in-process instead of being dialed out to. It is a
-# different binary from the server build and never overwrites it.
-
 # Strip symbols from Go binaries (set via --strip / -s)
 STRIP_SYMBOLS=""
 # Smaller release binaries (set via --release-size): omit DWARF (-w) and
@@ -127,65 +122,13 @@ if [ -z "$PCRE2_STATIC_VERSION" ]; then
 fi
 PCRE2_STATIC_PREFIX="${NATIVE_LIBS_DIR}/pcre2/v${PCRE2_STATIC_VERSION}"
 # Namespace libpdf_oxide.a's symbols are renamed into when they collide with
-# liboffice_oxide.a, the second Rust staticlib in the desktop link: its office_*
+# liboffice_oxide.a, the second Rust staticlib in the native link: its office_*
 # C API and its rust_eh_personality. ld64 has no --allow-multiple-definition.
 PDF_OXIDE_SYMBOL_PREFIX="pdfoxide_"
 
-# ── Infinity embedded engine (desktop build dependency) ─────────────────
-# The desktop binaries link Infinity's embedded engine, the Rust library from
-# infiniflow/infinity rust_engine/crates/embedded-ffi.
-#   RAGFLOW_INFINITY_VERSION    release tag for the Linux/macOS infinity-dev
-#                               package in the versioned native-lib cache.
-#   RAGFLOW_INFINITY_DIR        the checkout: the repo root, its rust_engine/
-#                               workspace, or crates/embedded-ffi itself. Set
-#                               this to build from source.
-#   RAGFLOW_INFINITY_EMBEDDED_LIB  a pre-built libinfinity_embedded.a; it wins
-#                               over everything and skips both discovery and the
-#                               build.
-#   RAGFLOW_INFINITY_SKIP_BUILD=1  never invoke cargo (a host without the Rust
-#                               toolchain): use an existing artifact as is.
-#   RAGFLOW_INFINITY_CARGO_JOBS    cargo --jobs (default: number of CPUs).
-# The link is always static: the archive is folded into the binary, so a desktop
-# build ships one file and loads no engine at run time. Whatever is resolved is
-# staged into .cache/infinity-embedded, whose path goes onto CGO_LDFLAGS (see
-# prepare_infinity_embedded).
-INFINITY_EMBEDDED_LIB="${RAGFLOW_INFINITY_EMBEDDED_LIB:-}"
+# Native tokenizer analyzer and dictionaries supplied by the infinity-dev package.
 INFINITY_VERSION="${RAGFLOW_INFINITY_VERSION:-$(infinity_release_tag)}"
 INFINITY_DEV_PREFIX=""
-INFINITY_DIR="${RAGFLOW_INFINITY_DIR:-}"
-INFINITY_SKIP_BUILD="${RAGFLOW_INFINITY_SKIP_BUILD:-}"
-# Cargo target triple for the engine archive. Empty means the host toolchain,
-# which is what a same-platform build wants. Windows overrides it to the GNU
-# triple: cgo links with MinGW, and a windows-msvc archive (what a plain
-# `cargo build` produces on Windows) carries MSVC-flavoured objects that MinGW's
-# ld rejects, so the engine has to be built for the same ABI as the Go toolchain.
-INFINITY_CARGO_TARGET="${RAGFLOW_INFINITY_CARGO_TARGET:-}"
-if [ -z "$INFINITY_CARGO_TARGET" ]; then
-    case "$(uname -s)" in
-        MINGW*|MSYS*|CYGWIN*) INFINITY_CARGO_TARGET="x86_64-pc-windows-gnu" ;;
-    esac
-fi
-INFINITY_EMBEDDED_CRATE="crates/embedded-ffi"
-INFINITY_EMBEDDED_PACKAGE="embedded-ffi"
-INFINITY_EMBEDDED_STAGE="$PROJECT_ROOT/.cache/infinity-embedded"
-# Namespace the archive's bundled zstd is renamed into so it cannot collide with
-# the copy pebble compiles into the binary.
-INFINITY_EMBEDDED_SYMBOL_PREFIX="infzstd_"
-# Namespace for `rust_eh_personality`, which every Rust staticlib in the link
-# defines. Linux shares one definition via --allow-multiple-definition; ld64 has
-# no such flag, so the engine's copy is renamed out of the way instead.
-INFINITY_EMBEDDED_RUST_PREFIX="infengine_"
-# Set by prepare_infinity_embedded: the artifact the desktop build links, so the
-# link-flag hook does not have to resolve (or build) it a second time.
-INFINITY_EMBEDDED_RESOLVED=""
-# Set by prepare_infinity_embedded: the staged archive the Go link names.
-INFINITY_EMBEDDED_LINK_FLAG=""
-# Set by prepare_infinity_embedded: the staged file itself, for reporting.
-INFINITY_EMBEDDED_STAGED=""
-# Set by build_infinity_embedded: the rustc wrapper cargo is configured to run but
-# cannot execute, so the build drops it instead of failing (see
-# _infinity_missing_rustc_wrapper).
-INFINITY_RUSTC_WRAPPER_MISSING=""
 
 # onnxruntime native library settings — static linking for the in-process
 # (Go) DeepDoc backend. libonnxruntime*.a is linked into the server binary
@@ -237,17 +180,13 @@ detect_target_platform() {
 
 # Resolved before the output paths below: Go writes exactly the name it is given,
 # so a Windows build has to name the executables itself instead of relying on the
-# toolchain to append .exe (the Tauri sidecar and the packaging steps look the
-# suffixed name up).
+# toolchain to append .exe.
 detect_target_platform
 case "$TARGET_OS" in
     windows) EXE_SUFFIX=".exe" ;;
     *)       EXE_SUFFIX="" ;;
 esac
-RAGFLOW_SERVER_BINARY="$PROJECT_ROOT/bin/ragflow_server${EXE_SUFFIX}"
-RAGFLOW_CLI_BINARY="$PROJECT_ROOT/bin/ragflow-cli${EXE_SUFFIX}"
-RAGFLOW_DESKTOP_BINARY="$PROJECT_ROOT/bin/ragflow-desktop${EXE_SUFFIX}"
-RAGFLOW_DESKTOP_CLI_BINARY="$PROJECT_ROOT/bin/ragflow-desktop-cli${EXE_SUFFIX}"
+KBASE_SERVER_BINARY="${KBASE_SERVER_BINARY:-$PROJECT_ROOT/bin/kbase_server${EXE_SUFFIX}}"
 
 # Map the target platform to the release asset filename for each native lib.
 # These mirror tools/scripts/download_dev_deps.py's *_ASSETS maps and the
@@ -982,80 +921,7 @@ prepare_windows_tokenizer() (
     cp -f "$dll" "$PROJECT_ROOT/bin/"
 )
 
-# Build the Go binaries for one variant.
-#   build_go_binaries <label> <build-tags> <server-out> <cli-out>
-# The desktop build embeds web/dist into the Go binary and serves it from the
-# process (internal/webui). go:embed cannot reach outside its own package, so the
-# bundle is copied next to the embed directive before the link; that copy is a
-# build product and stays out of version control.
-prepare_web_bundle() {
-    local variant="${1:-server}"
-    local dist="$PROJECT_ROOT/web/dist"
-    local npm_script="build"
-    local label="web/dist"
-    if [ "$variant" = "desktop" ]; then
-        dist="$PROJECT_ROOT/web/dist-desktop"
-        npm_script="build:desktop"
-        label="web/dist-desktop"
-    fi
-    local target="$PROJECT_ROOT/internal/webui/dist"
-
-    if [ ! -f "$dist/index.html" ]; then
-        if [ -n "${RAGFLOW_SKIP_WEB:-}" ]; then
-            echo -e "${RED}Error: $label is missing and RAGFLOW_SKIP_WEB is set.${NC}" >&2
-            echo "  Run 'cd web && npm run $npm_script' first, or unset RAGFLOW_SKIP_WEB." >&2
-            return 1
-        fi
-        build_web_bundle "$npm_script" "$dist" || return 1
-    fi
-
-    rm -rf "$target"
-    cp -R "$dist" "$target" || return 1
-    echo -e "${GREEN}✓ Web bundle embedded: $(du -sh "$target" | cut -f1) from $label${NC}"
-}
-
-# Vite needs Node 18+, which is not always the node first on PATH (a 12.x from
-# /usr/local on macOS is common). RAGFLOW_NODE pins one explicitly.
-detect_node() {
-    local candidate
-    for candidate in "${RAGFLOW_NODE:-}" "$(command -v node 2>/dev/null)" /opt/homebrew/bin/node /usr/local/bin/node; do
-        [ -n "$candidate" ] && [ -x "$candidate" ] || continue
-        if "$candidate" -e 'process.exit(parseInt(process.versions.node, 10) >= 18 ? 0 : 1)' 2>/dev/null; then
-            printf '%s\n' "$candidate"
-            return 0
-        fi
-    done
-    echo -e "${RED}Error: Node.js 18+ is required to build the web frontend.${NC}" >&2
-    echo "  Install it (https://nodejs.org), or point RAGFLOW_NODE at an 18+ binary." >&2
-    return 1
-}
-
-build_web_bundle() {
-    local npm_script="${1:-build}"
-    local check_dist="${2:-$PROJECT_ROOT/web/dist}"
-    local node_bin node_version
-    if ! node_bin="$(detect_node)"; then
-        return 1
-    fi
-    node_version="$("$node_bin" --version)"
-    echo "Building the web frontend ($node_version) with npm run $npm_script"
-    ( cd "$PROJECT_ROOT/web" && PATH="$(dirname "$node_bin"):$PATH" npm run "$npm_script" ) || {
-        echo -e "${RED}Error: the web frontend build failed.${NC}" >&2
-        return 1
-    }
-    if [ ! -f "$check_dist/index.html" ]; then
-        echo -e "${RED}Error: the web build finished without producing ${check_dist#"$PROJECT_ROOT/"/}/index.html.${NC}" >&2
-        return 1
-    fi
-}
-
-# ── runtime DLL staging (Windows) ──────────────────────────────────────
-# MinGW links C libraries either statically or through an import library, and the
-# import case needs the DLL next to the executable. office_oxide ships that way,
-# and onnxruntime is resolved by name at run time (setup_env_windows.go), so both
-# are copied into the output directory of every Windows build. The ORT DLL has to
-# carry the shared-initializer patch DeepDoc calls into; see the ORT section in
-# setup_cgo_env.
+# Stage native DLLs beside the application on Windows.
 stage_native_dlls() {
     local out_dir="$1" dll ort_dll candidate
     [ "$TARGET_OS" = "windows" ] || return 0
@@ -1086,120 +952,17 @@ stage_native_dlls() {
     return 0
 }
 
-build_go_binaries() {
-    local label="$1" tags="$2" server_out="$3" cli_out="$4"
-
-    print_section "Building RAGFlow go ($label)"
-
+# Build the KBase Go application with the same native libraries as RAGFlow.
+build_kbase() {
     cd "$PROJECT_ROOT"
-
     setup_cgo_env || return 1
-
-    # The desktop variant links the staged Infinity archive and serves the web
-    # frontend from the binary, so the bundle must be available to go:embed.
-    case ",$tags," in
-        *,desktop,*)
-            ensure_infinity_embedded_staged || return 1
-            prepare_web_bundle desktop || return 1
-            ;;
-    esac
-
-    # The in-process (Go) DeepDoc backend is statically linked against ONNX
-    # Runtime (--undefined=OrtGetApiBase + -Wl,--dynamic-list, see
-    # setup_cgo_env). The forked onnxruntime_go binding resolves OrtGetApiBase
-    # only at RUNTIME via dlopen(NULL), so a missing ORT archive still lets
-    # `go build` SUCCEED and yields a server binary that FAILS AT STARTUP with a
-    # fatal "no in-process DeepDoc backend serving". That is exactly the
-    # breakage colleagues hit when ORT was not present at build time and
-    # setup_cgo_env silently skipped it. Fail the build HERE instead of
-    # deferring the breakage to runtime: a server binary without ORT is unusable,
-    # not a degraded one.
-    if [ "$TARGET_OS" != "windows" ] && ! printf '%s' "$CGO_LDFLAGS" | grep -q 'libonnxruntime'; then
-        echo -e "${RED}Error: ONNX Runtime static libraries are not linked.${NC}" >&2
-        echo "  The in-process DeepDoc backend requires libonnxruntime.a to be" >&2
-        echo "  statically linked into ragflow_server (--undefined=OrtGetApiBase +" >&2
-        echo "  -Wl,--dynamic-list). Without it the binary compiles but dies" >&2
-        echo "  at startup with a fatal 'no in-process DeepDoc backend serving'." >&2
-        echo "  Fetch the static libs with:" >&2
-        echo "    uv run tools/scripts/download_dev_deps.py" >&2
-        echo "  or pre-seed them at ${NATIVE_LIBS_DIR}/onnxruntime (CI mounts the cache from the build host)." >&2
-        echo "  This production binary must statically include ORT — there is no" >&2
-        echo "  ORT-free build path. ORT ends up unlinked only via one of:" >&2
-        echo "    - the ORT static_lib dir was never seeded: run" >&2
-        echo "      'uv run tools/scripts/download_dev_deps.py', or pre-seed" >&2
-        echo "      ${NATIVE_LIBS_DIR}/onnxruntime as the CI mount does;" >&2
-        echo "    - setup_cgo_env did not add libonnxruntime to CGO_LDFLAGS." >&2
-        return 1
-    fi
-
-    # Default builds keep DWARF and normal external-link behavior. --strip adds
-    # `-s -w` (remove symbols and DWARF). --release-size is the smaller release
-    # profile: omit DWARF (`-w`, keeping the symbol table and Go's pclntab so
-    # panic stacks, pprof and nm stay useful) and garbage-collect unreachable
-    # native code from the C/C++/Rust static archives in the external link:
-    # ld64 uses -dead_strip (with -no_compact_unwind on macOS), GNU ld (Linux
-    # and MinGW on Windows) uses --gc-sections. Go's own dead-code elimination
-    # is unaffected.
-    local go_ldflags=""
-    [ -n "$STRIP_SYMBOLS" ] && go_ldflags="-s -w"
-    if [ -n "$RELEASE_SIZE" ]; then
-        case " $go_ldflags " in
-            *" -w "*) ;;
-            *) go_ldflags="${go_ldflags:+$go_ldflags }-w" ;;
-        esac
-        case "$TARGET_OS" in
-            darwin)
-                # ld64 encodes at most three compact-unwind personality routines;
-                # the server link has four (Rust x3 + libc++). Leave __eh_frame
-                # in place so backtraces still unwind.
-                go_ldflags="$go_ldflags -extldflags=-Wl,-dead_strip,-no_compact_unwind"
-                ;;
-            linux|windows)
-                go_ldflags="$go_ldflags -extldflags=-Wl,--gc-sections"
-                ;;
-        esac
-    fi
-    local build_flags=()
-    [ -n "$go_ldflags" ] && build_flags=(-ldflags="$go_ldflags")
-
-    echo "Building RAGFlow $label binary: $cli_out, $server_out"
-    set -x
-    GOPROXY=${GOPROXY:-https://goproxy.cn,https://proxy.golang.org,direct} CGO_ENABLED=1 \
-        go build -tags "$tags" "${build_flags[@]}" -o "$cli_out" cmd/ragflow-cli.go
-
+    local output="$KBASE_SERVER_BINARY"
+    mkdir -p "$(dirname "$output")"
     GOPROXY=${GOPROXY:-https://goproxy.cn,https://proxy.golang.org,direct} CGO_ENABLED=1 \
         CGO_CFLAGS="$CGO_CFLAGS" CGO_LDFLAGS="$CGO_LDFLAGS" \
-        go build -tags "$tags" "${build_flags[@]}" -o "$server_out" \
-        ./cmd
-    set +x
-
-
-    if [ ! -f "$server_out" ]; then
-        echo -e "${RED}Error: Failed to build RAGFlow $label main binary${NC}"
-        exit 1
-    fi
-
-    echo -e "${GREEN}✓ Go $label cli built successfully: $cli_out${NC}"
-    echo -e "${GREEN}✓ Go $label server built successfully: $server_out${NC}"
-
-    stage_native_dlls "$(dirname "$server_out")"
-    if [ "$TARGET_OS" != "windows" ] || [ "$label" = "desktop" ]; then
-        link_analyzer_resources
-    fi
-}
-
-# Build the server binaries: external services, configured by the operator.
-build_go() {
-    build_go_binaries "server" "$GO_BUILD_TAGS" "$RAGFLOW_SERVER_BINARY" "$RAGFLOW_CLI_BINARY"
-}
-
-# Build the desktop binaries: every external backend runs in-process, so the
-# result is a different binary with its own name, never an overwrite of the
-# server build.
-build_desktop() {
-    prepare_infinity_embedded || exit 1
-    build_go_binaries "desktop" "$GO_BUILD_TAGS,desktop" \
-        "$RAGFLOW_DESKTOP_BINARY" "$RAGFLOW_DESKTOP_CLI_BINARY"
+        go build -tags "$GO_BUILD_TAGS" -o "$output" ./cmd/kbase_server || return 1
+    stage_native_dlls "$(dirname "$output")"
+    link_analyzer_resources
 }
 
 # The analyzer dictionaries, OpenCC, WordNet and the spaCy models are a data
@@ -1236,237 +999,9 @@ link_analyzer_resources() {
         echo -e "${GREEN}✓ Analyzer resources: bin/resource -> $tree${NC}"
     else
         # Windows needs developer mode for symlinks; running with
-        # RAGFLOW_DICT_PATH set is equivalent for the binaries. desktop/stage-resources.sh
-        # takes the tree from RAGFLOW_RESOURCE_DIR or a checkout-relative
-        # resource/, so the bundle needs that variable when this link is absent.
+        # RAGFLOW_DICT_PATH can be set directly when symlinks are unavailable.
         echo -e "${YELLOW}Warning: could not link bin/resource -> $tree. Set RAGFLOW_DICT_PATH to run the binaries, and RAGFLOW_RESOURCE_DIR to bundle the app.${NC}" >&2
     fi
-}
-
-# Normalize a directory to the rust_engine workspace that holds
-# crates/embedded-ffi. Accepts the Infinity repo root, its rust_engine/
-# workspace, or crates/embedded-ffi itself. Prints the workspace root.
-_infinity_as_rust_engine_root() {
-    local dir="$1"
-    [ -d "$dir" ] || return 1
-    if [ -f "${dir}/${INFINITY_EMBEDDED_CRATE}/Cargo.toml" ]; then
-        ( cd "$dir" && pwd )
-        return 0
-    fi
-    if [ -f "${dir}/rust_engine/${INFINITY_EMBEDDED_CRATE}/Cargo.toml" ]; then
-        ( cd "$dir/rust_engine" && pwd )
-        return 0
-    fi
-    if [ -f "${dir}/Cargo.toml" ] && [ "$(basename "$dir")" = "embedded-ffi" ]; then
-        ( cd "$dir/../.." && pwd )
-        return 0
-    fi
-    return 1
-}
-
-# The engine archive in one directory. Only the staticlib artifact counts: a
-# shared object is never linked, so a directory holding just one is not a
-# candidate.
-_infinity_embedded_lib_in() {
-    local dir="$1" candidate
-    [ -d "$dir" ] || return 1
-    local names=("libinfinity_embedded.a" "infinity_embedded.lib")
-    for candidate in "${names[@]}"; do
-        if [ -f "${dir}/${candidate}" ]; then
-            printf '%s\n' "${dir}/${candidate}"
-            return 0
-        fi
-    done
-    return 1
-}
-
-# Locate the checkout to build the engine from. RAGFLOW_INFINITY_DIR wins;
-# otherwise probe the usual local checkouts, preferring one cargo has already
-# built into (an untouched second checkout is only a fallback). Prints the
-# rust_engine workspace root.
-infinity_engine_root() {
-    if [ -n "${_INFINITY_ENGINE_ROOT:-}" ]; then
-        printf '%s\n' "$_INFINITY_ENGINE_ROOT"
-        return 0
-    fi
-    local candidate root first=""
-    local candidates=()
-    if [ -n "$INFINITY_DIR" ]; then
-        candidates+=("$INFINITY_DIR")
-    fi
-    candidates+=(
-        "${PROJECT_ROOT}/../infinity"
-        "${HOME}/codebase/workspace/infinity"
-        "${HOME}/codebase/infinity"
-        "${HOME}/infinity"
-    )
-    for candidate in "${candidates[@]}"; do
-        root="$(_infinity_as_rust_engine_root "$candidate")" || continue
-        [ -n "$first" ] || first="$root"
-        if _infinity_embedded_lib_in "${root}/target/$(_infinity_release_subdir)" >/dev/null; then
-            _INFINITY_ENGINE_ROOT="$root"
-            printf '%s\n' "$root"
-            return 0
-        fi
-    done
-    if [ -n "$first" ]; then
-        _INFINITY_ENGINE_ROOT="$first"
-        printf '%s\n' "$first"
-        return 0
-    fi
-    return 1
-}
-
-# Cargo's output subdirectory under the target dir: '<triple>/release' when a
-# cross target is requested, plain 'release' for the host.
-_infinity_release_subdir() {
-    if [ -n "$INFINITY_CARGO_TARGET" ]; then
-        printf '%s/release\n' "$INFINITY_CARGO_TARGET"
-    else
-        printf 'release\n'
-    fi
-}
-
-# Directory holding the artifacts cargo produces for embedded-ffi.
-infinity_embedded_target_dir() {
-    local root
-    root="$(infinity_engine_root)" || return 1
-    case "${CARGO_TARGET_DIR:-}" in
-        "")  printf '%s/target/%s\n' "$root" "$(_infinity_release_subdir)" ;;
-        /*)  printf '%s/%s\n' "$CARGO_TARGET_DIR" "$(_infinity_release_subdir)" ;;
-        *)   printf '%s/%s/%s\n' "$root" "$CARGO_TARGET_DIR" "$(_infinity_release_subdir)" ;;
-    esac
-}
-
-# The `rustc-wrapper` a cargo config sets, if that config sets one.
-_cargo_config_rustc_wrapper() {
-    [ -f "$1" ] || return 1
-    local value
-    value="$(sed -n 's/^[[:space:]]*rustc[-_]wrapper[[:space:]]*=[[:space:]]*//p' "$1" | head -1)"
-    [ -n "$value" ] || return 1
-    # A TOML value: quoted, possibly followed by a comment.
-    printf '%s\n' "$value" \
-        | sed -e 's/[[:space:]]*#.*$//' -e "s/^[\"']//" -e "s/[\"']\$//" -e 's/[[:space:]]*$//'
-}
-
-# The `rustc-wrapper` cargo has been told to use but cannot execute, if any.
-#
-# Cargo treats a configured wrapper as required: with the binary absent every
-# build dies at "could not execute process `sccache` (never executed)" before a
-# single crate is compiled. The Infinity checkout pins sccache that way (its
-# .cargo/config.toml explains the cache), so a host that never installed it
-# cannot build the engine at all - although a wrapper only ever accelerates a
-# build. Prints the unusable program; returns 1 when cargo can build as
-# configured.
-_infinity_missing_rustc_wrapper() {
-    local root="$1" configured="" config dir
-    if [ -n "${RUSTC_WRAPPER:-}" ]; then
-        configured="$RUSTC_WRAPPER"
-    else
-        # Cargo merges the config files it finds from the working directory up to
-        # the filesystem root and then $CARGO_HOME, the closest one winning.
-        local candidates=()
-        dir="$root"
-        while :; do
-            candidates+=("${dir}/.cargo/config.toml" "${dir}/.cargo/config")
-            [ "$dir" = "/" ] && break
-            dir="$(dirname "$dir")"
-        done
-        candidates+=("${CARGO_HOME:-$HOME/.cargo}/config.toml" "${CARGO_HOME:-$HOME/.cargo}/config")
-        for config in "${candidates[@]}"; do
-            if configured="$(_cargo_config_rustc_wrapper "$config")" && [ -n "$configured" ]; then
-                break
-            fi
-            configured=""
-        done
-    fi
-    [ -n "$configured" ] || return 1
-    case "$configured" in
-        */*) [ -x "$configured" ] && return 1 ;;
-        *)   command -v "$configured" >/dev/null 2>&1 && return 1 ;;
-    esac
-    printf '%s\n' "$configured"
-}
-
-# `cargo "$@"` in the checkout, dropping a wrapper cargo cannot execute. An
-# empty RUSTC_WRAPPER cancels the config value for this run only, so the
-# checkout and the user's cargo setup stay untouched.
-_infinity_cargo() {
-    local root="$1"; shift
-    if [ -n "$INFINITY_RUSTC_WRAPPER_MISSING" ]; then
-        ( cd "$root" && RUSTC_WRAPPER='' cargo "$@" )
-    else
-        ( cd "$root" && cargo "$@" )
-    fi
-}
-
-# Build crates/embedded-ffi from the checkout. Cargo decides whether anything
-# has to be recompiled (it is a no-op in well under a second), so this is also
-# the freshness check — no mtime heuristic, which the checkout defeats by writing
-# generated sources into crates/server/src on every build.
-#
-# Sets INFINITY_EMBEDDED_BUILT_LIB instead of printing the path, so cargo's own
-# progress cannot be mistaken for the result by a caller that captures stdout.
-build_infinity_embedded() {
-    local root target lib jobs
-    if ! root="$(infinity_engine_root)"; then
-        echo -e "${RED}Error: no Infinity source checkout to build the embedded engine from.${NC}" >&2
-        echo "  Point RAGFLOW_INFINITY_DIR at infinitiflow/infinity (or its rust_engine/," >&2
-        echo "  or crates/embedded-ffi), or set RAGFLOW_INFINITY_EMBEDDED_LIB to a" >&2
-        echo "  pre-built libinfinity_embedded.a." >&2
-        return 1
-    fi
-    if ! command -v cargo >/dev/null 2>&1; then
-        echo -e "${RED}Error: cargo is required to build Infinity's embedded engine.${NC}" >&2
-        echo "  Install Rust (https://rustup.rs). ${root}/rust-toolchain.toml pins the" >&2
-        echo "  toolchain, so rustup fetches the exact compiler the checkout expects." >&2
-        echo "  A host without Rust can instead set RAGFLOW_INFINITY_EMBEDDED_LIB to a" >&2
-        echo "  pre-built library, or RAGFLOW_INFINITY_SKIP_BUILD=1 to reuse one." >&2
-        return 1
-    fi
-    jobs="${RAGFLOW_INFINITY_CARGO_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)}"
-    # Progress goes to stderr: callers capture this function's stdout as the
-    # library path.
-    print_section "Building Infinity embedded engine (${INFINITY_EMBEDDED_PACKAGE})" >&2
-    echo "  checkout: ${root}" >&2
-    INFINITY_RUSTC_WRAPPER_MISSING="$(_infinity_missing_rustc_wrapper "$root")"
-    if [ -n "$INFINITY_RUSTC_WRAPPER_MISSING" ]; then
-        echo -e "${YELLOW}Warning: rustc wrapper '${INFINITY_RUSTC_WRAPPER_MISSING}' is configured but cannot be executed; building without it.${NC}" >&2
-        case "$INFINITY_RUSTC_WRAPPER_MISSING" in
-            */*) ;;
-            *)   echo "  Install it for faster rebuilds (cargo install ${INFINITY_RUSTC_WRAPPER_MISSING}), or leave RUSTC_WRAPPER unset." >&2 ;;
-        esac
-    fi
-    local cargo_target_args=()
-    if [ -n "$INFINITY_CARGO_TARGET" ]; then
-        cargo_target_args=(--target "$INFINITY_CARGO_TARGET")
-        echo "  target: ${INFINITY_CARGO_TARGET} (matches the MinGW cgo toolchain)" >&2
-    fi
-    echo "  cargo build --release -p ${INFINITY_EMBEDDED_PACKAGE} --jobs ${jobs}" >&2
-    _infinity_cargo "$root" build --release -p "$INFINITY_EMBEDDED_PACKAGE" --jobs "$jobs" "${cargo_target_args[@]}" >&2 || {
-        echo -e "${RED}Error: cargo build -p ${INFINITY_EMBEDDED_PACKAGE} failed.${NC}" >&2
-        echo "  Reproduce it directly:" >&2
-        echo "    cd ${root} && cargo build --release -p ${INFINITY_EMBEDDED_PACKAGE} ${cargo_target_args[*]}" >&2
-        echo "  A toolchain problem shows up there first; this script never installs" >&2
-        echo "  a compiler itself. Check the pin with:" >&2
-        echo "    cd ${root} && rustup show" >&2
-        if [ -n "$INFINITY_CARGO_TARGET" ]; then
-            echo "  A missing cross target is the usual cause for ${INFINITY_CARGO_TARGET}; install it with:" >&2
-            echo "    rustup target add ${INFINITY_CARGO_TARGET}" >&2
-        fi
-        return 1
-    }
-    if ! target="$(infinity_embedded_target_dir)"; then
-        return 1
-    fi
-    if ! lib="$(_infinity_embedded_lib_in "$target")"; then
-        echo -e "${RED}Error: cargo reported success but no engine library is in ${target}.${NC}" >&2
-        echo "  Check CARGO_TARGET_DIR: this script expects target/release under the" >&2
-        echo "  workspace (or CARGO_TARGET_DIR/release)." >&2
-        return 1
-    fi
-    INFINITY_EMBEDDED_BUILT_LIB="$lib"
-    return 0
 }
 
 ensure_infinity_dev() {
@@ -1497,113 +1032,6 @@ ensure_infinity_dev() {
 
 # Resolve the engine archive. Use the versioned release cache on Linux/macOS,
 # an explicitly selected source tree, or the Windows archive/source build.
-infinity_embedded_lib() {
-    local lib root
-    if [ -n "$INFINITY_EMBEDDED_LIB" ]; then
-        if [ ! -f "$INFINITY_EMBEDDED_LIB" ]; then
-            echo -e "${RED}Error: RAGFLOW_INFINITY_EMBEDDED_LIB points at a missing file:${NC}" >&2
-            echo "  ${INFINITY_EMBEDDED_LIB}" >&2
-            return 1
-        fi
-        case "$INFINITY_EMBEDDED_LIB" in
-            *.a|*.lib) ;;
-            *)
-                echo -e "${RED}Error: RAGFLOW_INFINITY_EMBEDDED_LIB is not a static archive:${NC}" >&2
-                echo "  ${INFINITY_EMBEDDED_LIB}" >&2
-                echo "  The embedded engine is always linked statically, so point this at" >&2
-                echo "  libinfinity_embedded.a (cargo build --release -p ${INFINITY_EMBEDDED_PACKAGE})." >&2
-                return 1
-                ;;
-        esac
-        printf '%s\n' "$INFINITY_EMBEDDED_LIB"
-        return 0
-    fi
-    if [ -z "$INFINITY_DIR" ] && [ "$TARGET_OS" != "windows" ]; then
-        printf '%s\n' "$INFINITY_DEV_PREFIX/lib/libinfinity_embedded.a"
-        return 0
-    fi
-    if [ "$TARGET_OS" = "windows" ] && lib="$(_infinity_embedded_lib_in "${NATIVE_LIBS_DIR}/infinity-embedded/lib")"; then
-        printf '%s\n' "$lib"
-        return 0
-    fi
-    if ! root="$(infinity_engine_root)"; then
-        echo -e "${RED}Error: no Infinity source checkout and no pre-built engine archive.${NC}" >&2
-        echo "  Point RAGFLOW_INFINITY_DIR at infinitiflow/infinity (or its rust_engine/)," >&2
-        echo "  set RAGFLOW_INFINITY_EMBEDDED_LIB to a pre-built libinfinity_embedded.a," >&2
-        echo "  or pre-seed ${NATIVE_LIBS_DIR}/infinity-embedded/lib." >&2
-        return 1
-    fi
-    if [ -n "$INFINITY_SKIP_BUILD" ]; then
-        if ! lib="$(_infinity_embedded_lib_in "${root}/target/$(_infinity_release_subdir)")"; then
-            echo -e "${RED}Error: no pre-built Infinity embedded engine in ${root}/target/$(_infinity_release_subdir).${NC}" >&2
-            echo "  RAGFLOW_INFINITY_SKIP_BUILD is set, so the checkout would not be compiled." >&2
-            echo "  Build it once with 'cd ${root} && cargo build --release -p ${INFINITY_EMBEDDED_PACKAGE}'," >&2
-            echo "  set RAGFLOW_INFINITY_EMBEDDED_LIB, or unset RAGFLOW_INFINITY_SKIP_BUILD." >&2
-            return 1
-        fi
-        echo -e "${YELLOW}Warning: reusing ${lib} as is${NC}" >&2
-        echo "  (RAGFLOW_INFINITY_SKIP_BUILD is set, so a source change is not picked up)" >&2
-        printf '%s\n' "$lib"
-        return 0
-    fi
-    if ! command -v cargo >/dev/null 2>&1; then
-        if lib="$(_infinity_embedded_lib_in "${root}/target/release")"; then
-            echo -e "${YELLOW}Warning: cargo is not installed; reusing ${lib} as is.${NC}" >&2
-            printf '%s\n' "$lib"
-            return 0
-        fi
-        echo -e "${RED}Error: cargo is not installed and ${root}/target/release holds no engine archive.${NC}" >&2
-        echo "  Install Rust (https://rustup.rs), or set RAGFLOW_INFINITY_EMBEDDED_LIB to a" >&2
-        echo "  pre-built libinfinity_embedded.a." >&2
-        return 1
-    fi
-    build_infinity_embedded || return 1
-    printf '%s\n' "$INFINITY_EMBEDDED_BUILT_LIB"
-}
-
-# The `old new` rename pairs this archive needs before it can share a link with
-# the rest of the desktop binary. Both sides of every pair are the names as they
-# appear in the symbol table, which is what objcopy and machorename rewrite.
-#
-# The engine bundles zstd 1.5.7 (parquet's zstd feature -> zstd-sys); the desktop
-# binary gets zstd 1.4.5 from pebble (cockroachdb/pebble -> DataDog/zstd, compiled
-# by cgo). Both define ZSTD_/HUF_/HIST_/FSE_/POOL_/ZDICT_/ZBUFF_ symbols, and
-# without the rename the linker picks definitions per symbol, so one zstd could
-# allocate a context the other compresses with. Renaming covers definitions and
-# references inside this archive, so the engine keeps calling its own copy — the
-# same approach used to isolate overlapping symbols in the other Rust archives.
-#
-# liboffice_oxide.a and libpdf_oxide.a are the other Rust staticlibs in the link
-# and also define `rust_eh_personality`. Linux tolerates that through
-# --allow-multiple-definition; ld64 has no such flag and stops at the duplicate
-# symbol, so on macOS the engine's copy joins a private namespace too.
-_infinity_rename_pairs() {
-    local archive="$1"
-    case "$(uname -s)" in
-        Darwin)
-            # The listing comes from machorename rather than nm: Apple's nm
-            # refuses the objects a recent Rust staticlib carries ("Not an int
-            # attribute") and would silently drop their symbols from the map.
-            # Mach-O names carry a leading underscore, which the rename has to
-            # preserve.
-            ( cd "$PROJECT_ROOT" && go run ./tools/machorename --list-syms "$archive" ) \
-                | awk -v zstd_prefix="$INFINITY_EMBEDDED_SYMBOL_PREFIX" \
-                      -v rust_prefix="$INFINITY_EMBEDDED_RUST_PREFIX" '
-                    function renamed(name, prefix) {
-                        return substr(name, 1, 1) == "_" ? "_" prefix substr(name, 2) : prefix name
-                    }
-                    $NF ~ /^_?(ZSTD|HUF_|HIST_|FSE_|POOL_|ZDICT_|ZBUFF_|XXH)/ { print $NF, renamed($NF, zstd_prefix); next }
-                    $NF ~ /^_?rust_eh_personality$/ { print $NF, renamed($NF, rust_prefix) }
-                '
-            ;;
-        *)
-            nm -g --defined-only "$archive" 2>/dev/null \
-                | awk -v prefix="$INFINITY_EMBEDDED_SYMBOL_PREFIX" \
-                    'NF == 3 && $2 ~ /^[A-Za-z]$/ && $3 ~ /^(ZSTD|HUF_|HIST_|FSE_|POOL_|ZDICT_|ZBUFF_|XXH)/ { print $3 " " prefix $3 }'
-            ;;
-    esac
-}
-
 # Go 1.27+ rejects these LLVM sections in ELF archives passed to cgo.
 _infinity_strip_elf_sections() {
     local archive="$1" objcopy_bin
@@ -1639,161 +1067,6 @@ stage_infinity_analyzer() (
     fi
     printf '%s\n' "$staged"
 )
-
-# Stage the engine archive and isolate bundled symbols shared by other archives.
-_infinity_stage_static_archive() {
-    local src="$1" dir="$2"
-    local staged="${dir}/libinfinity_embedded.a"
-    local map="${dir}/rename.map"
-    local tmp="${staged}.tmp"
-    local stripped=""
-
-    if [ -f "$staged" ]; then
-        printf '%s\n' "$staged"
-        return 0
-    fi
-
-    cp -f "$src" "$tmp" || return 1
-    chmod u+w "$tmp"
-
-    if [ "$(uname -s)" != "Darwin" ]; then
-        _infinity_strip_elf_sections "$tmp" || {
-            echo -e "${RED}Error: could not strip the LLVM sections from the engine archive.${NC}" >&2
-            rm -f "$tmp"
-            return 1
-        }
-        stripped="stripped LLVM sections and "
-    fi
-
-    _infinity_rename_pairs "$tmp" | sort -u > "$map"
-    if [ ! -s "$map" ]; then
-        echo -e "${RED}Error: no symbols needing a rename were found in $(basename "$src").${NC}" >&2
-        echo "  The archive layout changed; this script's rename step has to be revised" >&2
-        echo "  before a static link can separate the copies the link shares." >&2
-        rm -f "$tmp"
-        return 1
-    fi
-    rename_archive_symbols "$tmp" "$map" || {
-        echo -e "${RED}Error: could not rename the engine's shared symbols.${NC}" >&2
-        rm -f "$tmp"
-        return 1
-    }
-
-    # Guard: a symbol this map did not cover would silently bind to the other
-    # copy at link time instead of failing, so refuse the archive.
-    if [ -n "$(_infinity_rename_pairs "$tmp")" ]; then
-        echo -e "${RED}Error: the engine archive still defines un-renamed shared symbols.${NC}" >&2
-        _infinity_rename_pairs "$tmp" | sed 's/^/  /' >&2
-        rm -f "$tmp"
-        return 1
-    fi
-
-    mv -f "$tmp" "$staged"
-    echo "  ${stripped:+$stripped }renamed $(wc -l < "$map") symbols into ${INFINITY_EMBEDDED_SYMBOL_PREFIX}*/${INFINITY_EMBEDDED_RUST_PREFIX}*" >&2
-    printf '%s\n' "$staged"
-}
-
-# Stage the engine archive and record the path the Go link names explicitly.
-#
-# The staged archive lives under a directory keyed by the source artifact
-# (size+mtime), and that keyed path is what build.sh adds to CGO_LDFLAGS. That is
-# deliberate: Go keys the final link on the flag string and does NOT hash the
-# libraries it names, so a stable path would let a rebuilt engine reuse the
-# previously linked binary from the cache. The keyed path changes the flag
-# string, which is also why the cgo directive carries no -L/-l.
-#
-# A stable symlink next to the keyed directories keeps the layout obvious for a
-# human.
-prepare_infinity_embedded() {
-    local lib stamp key dir staged resources
-    ensure_infinity_dev || return 1
-    if ! lib="$(infinity_embedded_lib)"; then
-        echo -e "${RED}Error: the desktop build needs Infinity's embedded engine.${NC}" >&2
-        echo "  Set RAGFLOW_INFINITY_VERSION to a published release, RAGFLOW_INFINITY_DIR" >&2
-        echo "  to a source checkout, or RAGFLOW_INFINITY_EMBEDDED_LIB to a pre-built archive." >&2
-        return 1
-    fi
-    INFINITY_EMBEDDED_RESOLVED="$lib"
-    resources="${lib%/lib/libinfinity_embedded.a}/share/infinity-dev/resource"
-    if [ -z "${RAGFLOW_RESOURCE_DIR:-}" ] && [ -f "$resources/rag/huqie.trie" ]; then
-        export RAGFLOW_RESOURCE_DIR="$resources"
-    fi
-
-    stamp="$(stat -c '%s-%Y' "$lib" 2>/dev/null || stat -f '%z-%m' "$lib" 2>/dev/null)"
-    [ -n "$stamp" ] || stamp="unknown"
-    # v5: bump it when the transformations below change, so a stale staged copy
-    # is never reused.
-    key="static-v5-${stamp}"
-    dir="${INFINITY_EMBEDDED_STAGE}/${key}"
-    mkdir -p "$dir"
-
-    staged="$(_infinity_stage_static_archive "$lib" "$dir")" || return 1
-    # Nothing loads the engine at runtime, so drop any dynamic copy an older
-    # build left beside the binaries or in the stable slot.
-    rm -f "${PROJECT_ROOT}/bin/libinfinity_embedded."* \
-        "${PROJECT_ROOT}/bin/infinity_embedded."* \
-        "${INFINITY_EMBEDDED_STAGE}/libinfinity_embedded.so" \
-        "${INFINITY_EMBEDDED_STAGE}/libinfinity_embedded.dylib" \
-        "${INFINITY_EMBEDDED_STAGE}/infinity_embedded."*
-    # The link flag below names the hashed archive, so this stable name is only a
-    # convenience for tools and humans. Windows gets no copy of it: MSYS answers
-    # `ln -s` by duplicating the ~190 MB archive, and `MSYS=winsymlinks:nativestrict`
-    # fails outright without the privilege, which under `set -e` would abort a
-    # build whose remaining work is done. POSIX still gets the symlink, and a
-    # failure there degrades to a warning for the same reason.
-    if [ "$TARGET_OS" = "windows" ]; then
-        rm -f "${INFINITY_EMBEDDED_STAGE}/libinfinity_embedded.a"
-    else
-        ln -sfn "$staged" "${INFINITY_EMBEDDED_STAGE}/libinfinity_embedded.a" 2>/dev/null ||
-            echo -e "${YELLOW}Warning: could not publish ${INFINITY_EMBEDDED_STAGE}/libinfinity_embedded.a; the link flag names $staged directly.${NC}" >&2
-    fi
-
-    INFINITY_EMBEDDED_LINK_FLAG="$staged"
-    INFINITY_EMBEDDED_STAGED="$staged"
-    echo -e "${GREEN}✓ Embedded document engine (static): $lib${NC}" >&2
-    # One engine build is all that may be kept: each staged archive is ~190 MB.
-    find "$INFINITY_EMBEDDED_STAGE" -mindepth 1 -maxdepth 1 -type d \
-        ! -name "$key" -exec rm -rf {} + 2>/dev/null || true
-    return 0
-}
-
-# Stage the engine and put its path on the Go link, unless this run already did.
-# The path is added here rather than in the cgo directive because only build.sh
-# knows the staged archive — and because naming it on the command line is what
-# makes Go relink when the engine changes (see the comment on
-# prepare_infinity_embedded).
-ensure_infinity_embedded_staged() {
-    [ -n "$INFINITY_EMBEDDED_LINK_FLAG" ] || prepare_infinity_embedded || return 1
-    local link_flag
-    link_flag="$(native_path "$INFINITY_EMBEDDED_LINK_FLAG")"
-    case " ${CGO_LDFLAGS} " in
-        *" ${link_flag} "*) ;;
-        *)
-            export CGO_LDFLAGS="$CGO_LDFLAGS ${link_flag}"
-            # The engine archive carries C++ objects (RocksDB's Windows port), and
-            # GNU ld resolves an archive's undefined symbols only against the
-            # libraries that follow it. The C++ runtime group setup_cgo_env adds
-            # sits ahead of this archive, so repeat it here; a static archive is
-            # only pulled for symbols still undefined, so the second group costs
-            # nothing.
-            if [ "$TARGET_OS" = "windows" ]; then
-                export CGO_LDFLAGS="$CGO_LDFLAGS -static-libgcc -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic"
-            fi
-            ;;
-    esac
-    # ld64 encodes compact unwind for at most three personality routines, and the
-    # static engine is a third Rust archive in the link: each brings its own
-    # rust_eh_personality, next to libc++'s __gxx_personality_v0. Dropping the
-    # compact table leaves every object's __eh_frame in place, so unwinding and
-    # backtraces still work; only the encoded short form is gone. Linux has no
-    # such limit and keeps its defaults.
-    if [ "$(uname -s)" = "Darwin" ]; then
-        case " ${CGO_LDFLAGS} " in
-            *" -Wl,-no_compact_unwind "*) ;;
-            *) export CGO_LDFLAGS="$CGO_LDFLAGS -Wl,-no_compact_unwind" ;;
-        esac
-    fi
-}
 
 # Print the path of a libpdf_oxide.a that links next to liboffice_oxide.a on
 # macOS. pdf_oxide bundles its own office_oxide and Rust runtime, and ld64 has
@@ -2062,7 +1335,7 @@ setup_cgo_env() {
             # environment, crypto, NT internals, path helpers (shlwapi), GUIDs
             # (rpcrt4) and COM.
             export CGO_LDFLAGS="$CGO_LDFLAGS -lws2_32 -luserenv -lbcrypt -lntdll -lole32 -lshell32 -lshlwapi -lrpcrt4 -ladvapi32 -lversion"
-            # The desktop app ships as one directory with no MinGW runtime next to
+            # The application ships with no MinGW runtime next to
             # it, so the C++ runtime and the pthread shim go into the executable
             # instead of staying as libstdc++-6/libwinpthread DLL dependencies.
             export CGO_LDFLAGS="$CGO_LDFLAGS -static-libgcc -Wl,-Bstatic -lstdc++ -lwinpthread -Wl,-Bdynamic"
@@ -2099,7 +1372,7 @@ run_go_tests() {
     setup_cgo_env || return 1
 
     if [ "$#" -eq 0 ]; then
-        set -- ./...
+        set -- ./cmd/kbase_server/... ./backend/kbase/... ./internal/... ./tools/...
     fi
     GOPROXY=${GOPROXY:-https://goproxy.cn,https://proxy.golang.org,direct} CGO_ENABLED=1 \
         CGO_CFLAGS="$CGO_CFLAGS" CGO_LDFLAGS="$CGO_LDFLAGS" \
@@ -2200,7 +1473,7 @@ run_go_tests_tagged() {
     setup_cgo_env || return 1
 
     if [ "$#" -eq 0 ]; then
-        set -- ./...
+        set -- ./cmd/kbase_server/... ./backend/kbase/... ./internal/... ./tools/...
     fi
     GOPROXY=${GOPROXY:-https://goproxy.cn,https://proxy.golang.org,direct} CGO_ENABLED=1 \
         CGO_CFLAGS="$CGO_CFLAGS" CGO_LDFLAGS="$CGO_LDFLAGS" \
@@ -2212,29 +1485,22 @@ clean() {
     print_section "Cleaning build artifacts"
 
     rm -rf "$BUILD_DIR"
-    rm -f "$RAGFLOW_SERVER_BINARY"
-    rm -f "$RAGFLOW_CLI_BINARY"
-    rm -f "$RAGFLOW_DESKTOP_BINARY"
-    rm -f "$RAGFLOW_DESKTOP_CLI_BINARY"
-    # The engine copy published beside the binaries; the staged symlink stays so
-    # a pre-seeded or already-built engine is still found by the next build.
-    rm -f "${PROJECT_ROOT}/bin/libinfinity_embedded."* \
-        "${PROJECT_ROOT}/bin/infinity_embedded."*
+    rm -f "$KBASE_SERVER_BINARY"
 
     echo -e "${GREEN}✓ Build artifacts cleaned${NC}"
 }
 
 # Run the server
 run() {
-    if [ ! -f "$RAGFLOW_SERVER_BINARY" ]; then
-        echo -e "${RED}Error: $RAGFLOW_SERVER_BINARY not found. Build first with --all or --go${NC}"
+    if [ ! -f "$KBASE_SERVER_BINARY" ]; then
+        echo -e "${RED}Error: $KBASE_SERVER_BINARY not found. Build first with --all or --go${NC}"
         exit 1
     fi
 
     cd "$PROJECT_ROOT"
 
-    print_section "Starting RAGFlow server"
-    "$RAGFLOW_SERVER_BINARY" "$@"
+    print_section "Starting KBase server"
+    "$KBASE_SERVER_BINARY" "$@"
 }
 
 # Show help
@@ -2244,24 +1510,12 @@ show_help() {
     cat << 'EOF'
 Usage: $0 [OPTIONS]
 
-Build script for the RAGFlow server, CLI, and desktop.
+Build script for the KBase Go application.
 
 OPTIONS:
-    --all, -a       Build the Go server and CLI [default]
-    --go, -g        Build only the Go server and CLI
-    --desktop, -d   Build the desktop binaries: bin/ragflow-desktop and
-                    bin/ragflow-desktop-cli. On Linux/macOS, the embedded
-                    engine comes from the versioned infinity-dev package.
-                    Same entry points as the server build,
-                    compiled with the `desktop` tag so the cache (pebbis),
-                    message queue (JetStream), object store (S3 gateway),
-                    metadata store (SQLite) and document engine (embedded
-                    Infinity) are the process itself. These names never collide
-                    with the server build's binaries.
-    --infinity      Download the required Infinity release if missing and stage
-                    its static archive in .cache/infinity-embedded without
-                    building Go. Also supports a pre-built archive or source
-                    checkout through the overrides below.
+    --all, -a       Build the KBase Go application [default]
+    --kbase         Build the KBase Go application
+    --go, -g        Build the KBase Go application
     --test, -t      Run Go unit tests (no build tag). Sets up the CGO env and
                     native static libraries needed to build (same contract as the Go tier table in AGENTS.md).
                     Extra args are forwarded to `go test`, e.g.
@@ -2295,10 +1549,8 @@ OPTIONS:
     --help, -h      Show this help message
 
 EXAMPLES:
-    $0              # Build the Go server and CLI
-    $0 --go         # Build only Go server
-    $0 --desktop    # Build the desktop binaries (in-process backends)
-    $0 --infinity   # Only build/stage Infinity's embedded engine
+    $0              # Build the KBase Go application
+    $0 --go         # Build the KBase Go application
     $0 --test       # Run all Go tests (unit tier, no build tag)
     $0 --test -run TestFoo ./internal/admin/...      # Targeted Go tests
     $0 --test-integration ./internal/engine/...      # integration + native tiers
@@ -2317,24 +1569,16 @@ DEPENDENCIES:
     - lld (Linux only): sudo apt install lld-20 && sudo ln -s /usr/bin/ld.lld-20 /usr/bin/ld.lld
     - uv: installs infinity-dev for Linux (x86-64-v3 or ARM64) and Apple Silicon.
     - Windows: CMake and MinGW for the tokenizer DLL.
-    - Rust/cargo: required when building Infinity from a source checkout.
 
 ENVIRONMENT:
     RAGFLOW_GO_TAGS=ee      # build the enterprise sources
     RAGFLOW_CMAKE_ARGS=...  # extra configure flags for the Windows tokenizer
 
     # The binaries look for analyzer dictionaries at bin/resource.
-    # desktop/stage-resources.sh also bundles them into the app.
     RAGFLOW_RESOURCE_DIR=...            # override the dictionaries from infinity-dev
                                         # or the discovered local resource tree
 
     RAGFLOW_INFINITY_VERSION=v...       # pin infinity-dev for all Linux/macOS builds
-    # Embedded engine overrides (--desktop/--infinity).
-    RAGFLOW_INFINITY_DIR=...            # checkout: repo root, rust_engine/, or
-                                        # crates/embedded-ffi for a source build
-    RAGFLOW_INFINITY_EMBEDDED_LIB=...   # use this pre-built libinfinity_embedded.a
-    RAGFLOW_INFINITY_SKIP_BUILD=1       # never run cargo; reuse an existing artifact
-    RAGFLOW_INFINITY_CARGO_JOBS=N       # cargo --jobs (default: CPU count)
 EOF
 }
 
@@ -2351,20 +1595,9 @@ main() {
     done
 
     case "${args[0]:-}" in
-        --go|-g)
+        --kbase|--go|-g)
             check_go_deps
-            build_go
-            ;;
-        --desktop|-d)
-            check_go_deps
-            build_desktop
-            echo -e "\n${GREEN}=== Desktop build completed successfully! ===${NC}"
-            echo "Binary: $RAGFLOW_DESKTOP_BINARY, $RAGFLOW_DESKTOP_CLI_BINARY"
-            ;;
-        --infinity|--infinity-embedded)
-            # Prepare the Infinity archive independently of the Go build.
-            prepare_infinity_embedded || exit 1
-            echo "Staged: ${INFINITY_EMBEDDED_STAGED}"
+            build_kbase
             ;;
         --test|-t)
             check_go_deps
@@ -2449,7 +1682,7 @@ main() {
             ;;
         --run|-r)
             check_go_deps
-            build_go
+            build_kbase
             run "${args[@]:1}"
             ;;
         --help|-h)
@@ -2457,9 +1690,9 @@ main() {
             ;;
         --all|-a|"")
             check_go_deps
-            build_go
+            build_kbase
             echo -e "\n${GREEN}=== Build completed successfully! ===${NC}"
-            echo "Binary: $RAGFLOW_SERVER_BINARY, $RAGFLOW_CLI_BINARY"
+            echo "Binary: $KBASE_SERVER_BINARY"
             ;;
         *)
             echo -e "${RED}Unknown option: ${args[0]}${NC}"

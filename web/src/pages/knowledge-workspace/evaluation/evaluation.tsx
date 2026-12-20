@@ -200,14 +200,18 @@ export function EvaluationPage({
   teams,
   libraries,
   activeTeamId,
+  initialLibraryId,
 }: {
   teams: Team[];
   libraries: Library[];
   activeTeamId: string;
+  initialLibraryId?: string;
 }) {
   const [teamOverride, setTeamOverride] = useState<string>();
   const teamId = teamOverride ?? activeTeamId;
-  const [selection, setSelection] = useState<Set<string>>();
+  const [selection, setSelection] = useState<Set<string> | undefined>(() =>
+    initialLibraryId ? new Set([initialLibraryId]) : undefined,
+  );
   const [query, setQuery] = useState('');
   const [evaluation, setEvaluation] = useState<WorkspaceEvaluationRecord>();
   const [actionError, setActionError] = useState('');

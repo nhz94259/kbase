@@ -34,11 +34,16 @@ import {
   Check,
   BookOpen,
   FlaskConical,
+  Network,
   Layers3,
   Languages,
   Search,
   Plus,
   Users,
+  Workflow,
+  Brain,
+  Database,
+  Cable,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -49,6 +54,7 @@ import { Overview } from './documents/document-list';
 import { EvaluationPage } from './evaluation/evaluation';
 import { LibrarySpace } from './libraries/library-space';
 import { MembersPage } from './teams/members';
+import { FeaturePage, type FeatureMode } from './features/features';
 import { canEdit, useWorkspace } from './shared/model';
 
 enum View {
@@ -59,11 +65,44 @@ enum View {
   LibraryMembers = 'library-members',
   LibraryManage = 'library-manage',
   Evaluation = 'evaluation',
+  Agent = 'agent',
+  Compilation = 'compilation',
+  Memory = 'memory',
+  Sources = 'sources',
+  MCP = 'mcp',
 }
 
+const FeaturePages: {
+  view: View;
+  mode: FeatureMode;
+  label: string;
+  icon: LucideIcon;
+}[] = [
+  { view: View.Agent, mode: 'agent', label: 'Agent', icon: Workflow },
+  {
+    view: View.Compilation,
+    mode: 'compile',
+    label: '知识编译',
+    icon: Network,
+  },
+  { view: View.Memory, mode: 'memory', label: 'Memory', icon: Brain },
+  { view: View.Sources, mode: 'sources', label: '数据源同步', icon: Database },
+  { view: View.MCP, mode: 'mcp', label: 'MCP', icon: Cable },
+];
+const FeatureNavigation = FeaturePages.filter(
+  (item) => item.view === View.Compilation,
+);
 const Navigation = [
   { view: View.Overview, label: '知识库', icon: BookOpen },
   { view: View.Evaluation, label: '在线评测', icon: FlaskConical },
+  { view: View.Members, label: '团队权限', icon: Users },
+  ...FeaturePages,
+];
+const LibraryViews = [
+  View.Documents,
+  View.Import,
+  View.LibraryMembers,
+  View.LibraryManage,
 ];
 
 function NavigationButton({
@@ -112,6 +151,19 @@ function NavigationButton({
 
 export default function KnowledgeWorkspace() {
   const language = useWorkspaceLanguage();
+  const [featuresEnabled, setFeaturesEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/capabilities')
+      .then((response) => response.json())
+      .then((response) => {
+        if (active) setFeaturesEnabled(response?.data?.backend === 'go');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const teams = useWorkspace((state) => state.teams);
   const libraries = useWorkspace((state) => state.libraries);
   const activeTeamId = useWorkspace((state) => state.activeTeamId);
@@ -146,28 +198,25 @@ export default function KnowledgeWorkspace() {
     (item) => item.id === params.get('library'),
   );
   const requestedView = params.get('view');
+  // Preserve links opened before the advanced pages moved into the main sidebar.
+  const selectedFeature = featuresEnabled
+    ? FeaturePages.find(
+        (item) =>
+          item.view ===
+          (requestedView === 'features' ? View.Agent : requestedView),
+      )
+    : undefined;
+  const libraryView = library
+    ? LibraryViews.find((item) => item === requestedView)
+    : undefined;
   const view =
-    requestedView === View.Members || requestedView === View.Evaluation
+    selectedFeature?.view ||
+    libraryView ||
+    (requestedView === View.Members || requestedView === View.Evaluation
       ? requestedView
-      : library &&
-          (requestedView === View.Documents ||
-            requestedView === View.Import ||
-            requestedView === View.LibraryMembers ||
-            requestedView === View.LibraryManage)
-        ? requestedView
-        : View.Overview;
-  const activeNav =
-    view === View.Documents ||
-    view === View.Import ||
-    view === View.LibraryMembers ||
-    view === View.LibraryManage
-      ? View.Overview
-      : view;
-  const inLibrary =
-    view === View.Documents ||
-    view === View.Import ||
-    view === View.LibraryMembers ||
-    view === View.LibraryManage;
+      : View.Overview);
+  const inLibrary = !!libraryView;
+  const activeNav = inLibrary ? View.Overview : view;
   const inaccessibleLibrary =
     !loading && !error && !!params.get('library') && !routeLibrary;
 
@@ -209,13 +258,21 @@ export default function KnowledgeWorkspace() {
     }
   }
 
-  function navigate(view: View, libraryId?: string, documentId?: string) {
+  function navigate(
+    view: View,
+    libraryId?: string,
+    documentId?: string,
+    compilationDocumentId?: string,
+  ) {
     setParams(
       libraryId
         ? {
             view,
             library: libraryId,
             ...(documentId && { document: documentId }),
+            ...(compilationDocumentId && {
+              'compilation-document': compilationDocumentId,
+            }),
           }
         : view === View.Overview
           ? {}
@@ -241,6 +298,9 @@ export default function KnowledgeWorkspace() {
   function handleDocuments() {
     if (library) navigate(View.Documents, library.id);
   }
+  function handleLibraryCompilation(documentId: string) {
+    if (library) navigate(View.Compilation, library.id, undefined, documentId);
+  }
   function handleLibraryMembers() {
     if (library) navigate(View.LibraryMembers, library.id);
   }
@@ -254,9 +314,6 @@ export default function KnowledgeWorkspace() {
     setLibrarySearch(value);
     setLibrariesExpanded(true);
     if (view !== View.Overview) handleOverview();
-  }
-  function showMembers() {
-    navigate(View.Members);
   }
   function showTeamDialog() {
     setDialog('team');
@@ -370,21 +427,6 @@ export default function KnowledgeWorkspace() {
                   <Plus />
                   {' ' + w('新建团队') + ' '}
                 </DropdownMenuItem>
-                {team?.isMember && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      justifyBetween={false}
-                      onSelect={showMembers}
-                      className={cn(
-                        view === View.Members && 'bg-bg-card text-text-primary',
-                      )}
-                    >
-                      <Users />
-                      {' ' + w('成员与权限') + ' '}
-                    </DropdownMenuItem>
-                  </>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
             <DropdownMenu>
@@ -511,11 +553,6 @@ export default function KnowledgeWorkspace() {
             className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 py-2 sm:px-3"
             aria-label={w('工作台导航')}
           >
-            <NavigationButton
-              {...Navigation[1]}
-              active={activeNav === View.Evaluation}
-              onNavigate={navigate}
-            />
             <div
               className="flex shrink-0 items-center rounded-lg"
               aria-label={w('知识库菜单')}
@@ -580,6 +617,27 @@ export default function KnowledgeWorkspace() {
                 )}
               </div>
             )}
+            <NavigationButton
+              {...Navigation[1]}
+              active={activeNav === View.Evaluation}
+              onNavigate={navigate}
+            />
+            {featuresEnabled &&
+              FeatureNavigation.map((item) => (
+                <NavigationButton
+                  key={item.view}
+                  {...item}
+                  active={activeNav === item.view}
+                  onNavigate={navigate}
+                />
+              ))}
+            {team?.isMember && (
+              <NavigationButton
+                {...Navigation[2]}
+                active={activeNav === View.Members}
+                onNavigate={navigate}
+              />
+            )}
           </nav>
         </aside>
       )}
@@ -618,12 +676,10 @@ export default function KnowledgeWorkspace() {
                 </>
               ) : (
                 <span className="shrink-0 font-medium">
-                  {view === View.Members
-                    ? w('成员与权限')
-                    : w(
-                        Navigation.find((item) => item.view === activeNav)
-                          ?.label || '',
-                      )}
+                  {w(
+                    Navigation.find((item) => item.view === activeNav)?.label ||
+                      '',
+                  )}
                 </span>
               )}
             </div>
@@ -667,6 +723,7 @@ export default function KnowledgeWorkspace() {
               }
               selectedDocumentId={params.get('document') || ''}
               onOverview={handleDocuments}
+              onCompilation={handleLibraryCompilation}
               onLibraries={handleOverview}
               onManage={handleLibraryManage}
               onMembers={handleLibraryMembers}
@@ -753,13 +810,36 @@ export default function KnowledgeWorkspace() {
                   libraries={teamLibraries}
                 />
               )}
-              {!loading && !error && team && view === View.Evaluation && (
-                <EvaluationPage
-                  teams={teams}
-                  libraries={libraries}
-                  activeTeamId={team.id}
-                />
-              )}
+              {!loading &&
+                !error &&
+                !inaccessibleLibrary &&
+                team &&
+                selectedFeature && (
+                  <FeaturePage
+                    key={`${team.id}:${selectedFeature.mode}`}
+                    mode={selectedFeature.mode}
+                    team={team}
+                    libraries={teamLibraries}
+                    libraryId={params.get('library') || ''}
+                    compilationDocumentId={
+                      params.get('compilation-document') || ''
+                    }
+                    onLibraryChange={(id) => navigate(selectedFeature.view, id)}
+                  />
+                )}
+              {!loading &&
+                !error &&
+                !inaccessibleLibrary &&
+                team &&
+                view === View.Evaluation && (
+                  <EvaluationPage
+                    key={`${team.id}:${library?.id || ''}`}
+                    teams={teams}
+                    libraries={libraries}
+                    activeTeamId={team.id}
+                    initialLibraryId={library?.id}
+                  />
+                )}
             </div>
           )}
         </div>

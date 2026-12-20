@@ -92,7 +92,15 @@ func TestModelAssetsDirIsHonouredChild(t *testing.T) {
 		t.Fatal("the counter does not report its source path")
 	}
 	source := pathAware.SourcePath()
-	if !strings.HasPrefix(source, dir) {
+	resolvedSource, err := filepath.EvalSymlinks(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolvedDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(resolvedSource, resolvedDir+string(filepath.Separator)) {
 		t.Fatalf("counter loaded from %q, expected it under %q", source, dir)
 	}
 	if !strings.Contains(source, filepath.Join("huggingface.co", "BAAI", "bge-m3")) {

@@ -1,0 +1,27 @@
+{
+  "documents": 83,
+  "chunks": 83,
+  "jd_documents": 78,
+  "statuses": [
+    [
+      "COMPLETED",
+      83
+    ]
+  ],
+  "model_counts": [
+    [
+      "BAAI/bge-small-zh-v1.5",
+      83
+    ]
+  ],
+  "feature_schema": [
+    [
+      1
+    ],
+    [
+      2
+    ]
+  ],
+  "original_vectors_exact": 83,
+  "backup_directory": "/Users/nahongze/Documents/code/ragflow/.cache/kbase-go/cutover-83i9n3kr"
+}

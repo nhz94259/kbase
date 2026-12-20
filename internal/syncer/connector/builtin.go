@@ -72,7 +72,6 @@ func RegisterBuiltIns(registry *Registry) {
 	registerBuiltIn(registry, "taskade", NewTaskadeConnector)
 	// Desktop-only sources (the local folder) register here; the deployed build
 	// compiles them out.
-	registerDesktopBuiltIns(registry)
 	registerEnterpriseBuiltIns(registry)
 }
 

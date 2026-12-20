@@ -19,7 +19,10 @@ i18n.addResourceBundle(
   LanguageAbbreviation.Zh,
   'workspace',
   Object.fromEntries(
-    messages.map(([key, [, , chinese]]) => [key, chinese ?? key]),
+    messages.map(([key, [, , chinese]]) => [
+      key,
+      (chinese ?? key).replace(/知识库/g, '知识文库'),
+    ]),
   ),
   true,
   true,

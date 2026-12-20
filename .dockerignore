@@ -15,6 +15,7 @@ __pycache__/
 # ── Frontend dependencies and build outputs ─────────────────────────────────
 web/node_modules/
 web/dist/
+web/dist-workspace/
 
 # ── Runtime logs ────────────────────────────────────────────────────────────
 logs/
@@ -59,7 +60,9 @@ htmlcov/
 .nox/
 
 # ── Docker env (contains secrets) ───────────────────────────────────────────
-docker/.env
+**/.env
+**/.env.local
+**/.env.*.local
 
 # ── Local build artifacts / caches (never needed inside the container) ──
 # Go build output (binaries are compiled fresh inside the go-builder stage).
@@ -69,3 +72,6 @@ docker/.env
 # Local model backups / superseded exports in deepdoc_ee_models/.
 deepdoc_ee_models/.bak*/
 deepdoc_ee_models/.superseded*/
+
+.cache/
+.git/

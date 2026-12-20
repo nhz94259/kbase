@@ -1,0 +1,93 @@
+[
+  {
+    "case": "upload warranty.docx",
+    "pass_": true
+  },
+  {
+    "case": "upload spec.xlsx",
+    "pass_": true
+  },
+  {
+    "case": "upload returns.pptx",
+    "pass_": true
+  },
+  {
+    "case": "upload warranty.png",
+    "pass_": true
+  },
+  {
+    "case": "upload manual.pdf",
+    "pass_": true
+  },
+  {
+    "case": "RSS sync and idempotence",
+    "pass_": true,
+    "first": {
+      "created": 2,
+      "unchanged": 0,
+      "updated": 0
+    },
+    "second": {
+      "created": 0,
+      "unchanged": 2,
+      "updated": 0
+    }
+  },
+  {
+    "case": "Memory extraction and recall",
+    "pass_": true,
+    "facts": 1,
+    "hits": 1
+  },
+  {
+    "case": "Agent real answer and evidence",
+    "pass_": true,
+    "answer": "退货退款到账的时间取决于付款渠道以及银行或支付机构处理进度。具体退款到账周期以退款页面说明为准。",
+    "sources": 5
+  },
+  {
+    "case": "MCP streamable HTTP tool scope",
+    "pass_": true,
+    "tools": 3
+  },
+  {
+    "case": "parse warranty.docx",
+    "pass_": true,
+    "status": "COMPLETED",
+    "chunks": 2,
+    "images": 0,
+    "message": "解析及向量化完成"
+  },
+  {
+    "case": "parse spec.xlsx",
+    "pass_": true,
+    "status": "COMPLETED",
+    "chunks": 1,
+    "images": 0,
+    "message": "解析及向量化完成"
+  },
+  {
+    "case": "parse returns.pptx",
+    "pass_": true,
+    "status": "COMPLETED",
+    "chunks": 1,
+    "images": 0,
+    "message": "解析及向量化完成"
+  },
+  {
+    "case": "parse warranty.png",
+    "pass_": true,
+    "status": "COMPLETED",
+    "chunks": 1,
+    "images": 1,
+    "message": "解析及向量化完成"
+  },
+  {
+    "case": "parse manual.pdf",
+    "pass_": true,
+    "status": "COMPLETED",
+    "chunks": 1,
+    "images": 0,
+    "message": "解析及向量化完成"
+  }
+]

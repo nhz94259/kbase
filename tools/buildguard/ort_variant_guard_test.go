@@ -121,6 +121,7 @@ func runBuildShOrtSelection(t *testing.T, cache, variant string) (string, error)
 	t.Helper()
 	script := `
 set -e
+export RAGFLOW_TARGET_OS=linux RAGFLOW_TARGET_ARCH=amd64
 source "$1" >/dev/null 2>&1
 export ONNXRUNTIME_STATIC_PREFIX="$2"
 # Empty variant string means "leave unset" (default/OSS path); a non-empty

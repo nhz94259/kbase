@@ -94,7 +94,10 @@ func TestSeedWorkflowTemplatesRemovesIngestionTemplates(t *testing.T) {
 		}
 	}
 
-	dir := findAgentTemplatesDir()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "workflow.json"), []byte(`{"id":"workflow","title":{"en":"Workflow"},"dsl":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatalf("read workflow templates: %v", err)

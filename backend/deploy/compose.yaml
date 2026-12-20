@@ -3,7 +3,7 @@ x-service: &service
   build:
     context: ../..
     dockerfile: backend/deploy/Dockerfile
-  image: kbase-python:distributed
+  image: kbase-models:distributed
   restart: unless-stopped
   depends_on:
     postgres:
@@ -26,8 +26,6 @@ x-service: &service
     WORKSPACE_RERANK_MAX_CONCURRENCY: ${WORKSPACE_RERANK_MAX_CONCURRENCY:-1}
     WORKSPACE_EMBEDDING_REQUESTS_PER_SECOND: ${WORKSPACE_EMBEDDING_REQUESTS_PER_SECOND:-0}
     WORKSPACE_RERANK_REQUESTS_PER_SECOND: ${WORKSPACE_RERANK_REQUESTS_PER_SECOND:-0}
-    WORKSPACE_PARSE_WORKERS: ${WORKSPACE_PARSE_WORKERS:-${WORKSPACE_INDEX_WORKERS:-1}}
-    WORKSPACE_EMBED_WORKERS: ${WORKSPACE_EMBED_WORKERS:-${WORKSPACE_INDEX_WORKERS:-1}}
     WORKSPACE_MODEL_LOCAL_ONLY: ${WORKSPACE_MODEL_LOCAL_ONLY:-false}
     WORKSPACE_EMBEDDING_BATCH_SIZE: ${WORKSPACE_EMBEDDING_BATCH_SIZE:-10}
     WORKSPACE_EMBEDDING_WAIT_TIMEOUT: ${WORKSPACE_EMBEDDING_WAIT_TIMEOUT:-120}
@@ -64,9 +62,32 @@ services:
       retries: 20
   app:
     <<: *service
+    image: kbase-go:workspace
+    platform: linux/${KBASE_TARGETARCH:-amd64}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: kbase-production
+      args:
+        TARGETARCH: ${KBASE_TARGETARCH:-amd64}
+    command: ["-listen","0.0.0.0:9380","-workers","${WORKSPACE_INDEX_WORKERS:-1}"]
     environment:
       <<: *environment
-      WORKSPACE_SERVICE_ROLE: app
+      WORKSPACE_CHAT_URL: ${WORKSPACE_CHAT_URL:-}
+      WORKSPACE_CHAT_MODEL: ${WORKSPACE_CHAT_MODEL:-}
+      WORKSPACE_CHAT_API_KEY: ${WORKSPACE_CHAT_API_KEY:-}
+      WORKSPACE_CHAT_MAX_TOKENS: ${WORKSPACE_CHAT_MAX_TOKENS:-2048}
+      WORKSPACE_CHAT_REASONING_EFFORT: ${WORKSPACE_CHAT_REASONING_EFFORT:-}
+      RAGFLOW_CONNECTOR_KEY: ${RAGFLOW_CONNECTOR_KEY:-}
+      WORKSPACE_UI_DIR: /ragflow/web/dist-workspace
+    healthcheck:
+      test: ["CMD-SHELL","curl -fsS http://127.0.0.1:9380/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - workspace:/data
   embedding-model:
     <<: *service
     environment:

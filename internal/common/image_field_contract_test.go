@@ -24,11 +24,9 @@ import (
 	"testing"
 )
 
-// TestImageFieldContractFixture feeds the SAME cross-language fixture used by
-// the frontend normalizer through the Go normalizer. Two independently-written
-// suites passing does not prove the layers agree; sharing the fixture does.
+// TestImageFieldContractFixture verifies the frozen image field normalization contract.
 func TestImageFieldContractFixture(t *testing.T) {
-	path := filepath.Join("..", "..", "web", "src", "pages", "agent", "form", "parser-form", "image-field-contract.fixture.json")
+	path := filepath.Join("testdata", "image-field-contract.fixture.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read shared fixture %q: %v", path, err)

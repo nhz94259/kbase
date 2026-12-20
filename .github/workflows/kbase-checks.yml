@@ -1,0 +1,68 @@
+name: KBase checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm test -- --runInBand
+      - run: npm run build:workspace
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+          VITE_BUILD_SOURCEMAP: 'false'
+          VITE_MINIFY: esbuild
+
+  application:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: astral-sh/setup-uv@v5
+      - name: Prepare native compiler and parser resources
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lld-20
+          sudo ln -sf /usr/bin/ld.lld-20 /usr/local/bin/ld.lld
+          uv run tools/scripts/download_dev_deps.py
+      - run: bash build.sh --kbase
+      - run: bin/kbase_server -h
+      - run: bash build.sh --test ./backend/kbase/...
+
+  model-contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install model test dependencies
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.0.1'
+          python - <<'PY'
+          from pathlib import Path
+          import tomllib
+          config = tomllib.loads(Path("backend/pyproject.toml").read_text())
+          requirements = config["project"]["dependencies"] + config["dependency-groups"]["dev"]
+          Path("/tmp/kbase-model-requirements.txt").write_text("\n".join(requirements))
+          PY
+          python -m pip install -r /tmp/kbase-model-requirements.txt
+      - run: PYTHONPATH=backend python -m pytest backend/tests -q

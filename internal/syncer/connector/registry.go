@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"ragflow/internal/dao"
+	"sort"
 	"sync"
 )
 
@@ -100,4 +101,16 @@ func (r *Registry) openSource(ctx context.Context, source string, taskContext da
 		return nil, &UnsupportedSourceError{Source: source}
 	}
 	return factory(ctx, taskContext)
+}
+
+// ConfigSources returns the connector kinds available to the configuration API.
+func (r *Registry) ConfigSources() []string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	names := make([]string, 0, len(r.configFactories))
+	for name := range r.configFactories {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }

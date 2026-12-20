@@ -22,6 +22,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"os"
 	"testing"
 )
 
@@ -190,5 +191,34 @@ func TestExtractPageVectorLayoutFormXObject(t *testing.T) {
 	s0, s1 := paths[0].Segments[0].Point, paths[0].Segments[1].Point
 	if math.Abs(s0.X-50) > 0.5 || math.Abs(s0.Y-70) > 0.5 || math.Abs(s1.X-70) > 0.5 || math.Abs(s1.Y-70) > 0.5 {
 		t.Fatalf("form path endpoints = %+v -> %+v, want (50,70)->(70,70)", s0, s1)
+	}
+}
+
+func TestExtractPageImageRegions(t *testing.T) {
+	data, err := os.ReadFile("testdata/embedded-image.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := OpenDocument(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer doc.Close()
+	regions, err := doc.ExtractPageImageRegions(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(regions) != 1 {
+		t.Fatalf("expected one image, got %+v", regions)
+	}
+	r := regions[0]
+	for i, got := range []float64{r.X0, r.Y0, r.X1, r.Y1} {
+		want := []float64{50, 100, 350, 220}[i]
+		if math.Abs(got-want) > 0.01 {
+			t.Fatalf("coordinate %d: got %f want %f", i, got, want)
+		}
+	}
+	if _, err := doc.ExtractPageImageRegions(1); err == nil {
+		t.Fatal("expected invalid page error")
 	}
 }

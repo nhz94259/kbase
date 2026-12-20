@@ -25,7 +25,6 @@ import { upperFirst } from 'lodash';
 import { initReactI18next } from 'react-i18next';
 import translation_en from './en';
 import translation_zh from './zh';
-import translation_zh_traditional from './zh-traditional';
 
 //The language is based on the .ng file stored in the client's local storage.
 // The language stored in the database is for agent template resources, as these resources reside on the server.
@@ -34,23 +33,7 @@ import translation_zh_traditional from './zh-traditional';
 const languageImports: Record<string, () => Promise<{ default: any }>> = {
   [LanguageAbbreviation.En]: () => import('./en'),
   [LanguageAbbreviation.Zh]: () => import('./zh'),
-  [LanguageAbbreviation.ZhTraditional]: () => import('./zh-traditional'),
-  [LanguageAbbreviation.Id]: () => import('./id'),
-  [LanguageAbbreviation.Ja]: () => import('./ja'),
-  [LanguageAbbreviation.Es]: () => import('./es'),
-  [LanguageAbbreviation.Vi]: () => import('./vi'),
-  [LanguageAbbreviation.Ru]: () => import('./ru'),
-  [LanguageAbbreviation.PtBr]: () => import('./pt-br'),
-  [LanguageAbbreviation.De]: () => import('./de'),
-  [LanguageAbbreviation.Fr]: () => import('./fr'),
-  [LanguageAbbreviation.It]: () => import('./it'),
-  [LanguageAbbreviation.Bg]: () => import('./bg'),
-  [LanguageAbbreviation.Ar]: () => import('./ar'),
-  [LanguageAbbreviation.Fa]: () => import('./fa'),
-  [LanguageAbbreviation.Tr]: () => import('./tr'),
   [LanguageAbbreviation.Ko]: () => import('./ko'),
-  [LanguageAbbreviation.Az]: () => import('./az'),
-  [LanguageAbbreviation.Uz]: () => import('./uz'),
 };
 
 const supportedLanguageCodes: Intl.UnicodeBCP47LocaleIdentifier[] =
@@ -68,10 +51,7 @@ export const supportedLanguages = supportedLanguageCodes.map((code) => {
   };
 });
 
-export const DEFAULT_LANGUAGE_CODE =
-  import.meta.env.MODE === 'workspace'
-    ? LanguageAbbreviation.Zh
-    : import.meta.env.VITE_DEFAULT_LANGUAGE_CODE || LanguageAbbreviation.En;
+export const DEFAULT_LANGUAGE_CODE = LanguageAbbreviation.Zh;
 export const WorkspaceLanguageStorageKey = 'kbase-language';
 
 // Enterprise customization overlays: the enterprise repository carries real
@@ -81,7 +61,6 @@ export const WorkspaceLanguageStorageKey = 'kbase-language';
 import merge from 'lodash/merge';
 import translation_en_private from '@/ee/locales/en-private';
 import translation_zh_private from '@/ee/locales/zh-private';
-import translation_zh_traditional_private from '@/ee/locales/zh-traditional-private';
 
 const resources = {
   [LanguageAbbreviation.En]: merge(translation_en, translation_en_private, {
@@ -98,14 +77,6 @@ const resources = {
       PipelinePreviewTranslations[LanguageAbbreviation.Zh],
     ),
   }),
-  [LanguageAbbreviation.ZhTraditional]: merge(
-    translation_zh_traditional,
-    translation_zh_traditional_private,
-    {
-      translation:
-        PipelinePreviewTranslations[LanguageAbbreviation.ZhTraditional],
-    },
-  ),
 };
 
 const updateDocumentLocale = (lng: string) => {
@@ -185,18 +156,12 @@ export const changeLanguageAsync = async (
 };
 
 export const initLanguage = async (): Promise<void> => {
-  if (import.meta.env.MODE === 'workspace') {
-    const saved = localStorage.getItem(WorkspaceLanguageStorageKey);
-    const language =
-      saved === LanguageAbbreviation.En || saved === LanguageAbbreviation.Ko
-        ? saved
-        : LanguageAbbreviation.Zh;
-    await changeLanguageAsync(language, { persist: false });
-    return;
-  }
-  const currentLng = storage.getLanguage() || DEFAULT_LANGUAGE_CODE;
-
-  await changeLanguageAsync(currentLng);
+  const saved = localStorage.getItem(WorkspaceLanguageStorageKey);
+  const language =
+    saved === LanguageAbbreviation.En || saved === LanguageAbbreviation.Ko
+      ? saved
+      : LanguageAbbreviation.Zh;
+  await changeLanguageAsync(language, { persist: false });
 };
 
 export default i18n;

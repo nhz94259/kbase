@@ -1,7 +1,7 @@
 <!--
 Sync Impact Report
-Version change: 1.0.0 → 2.0.0
-Modified principles: III. One Real Data Path — Python product service owns the complete workspace workflow; existing RAGFlow Go source and data are preserved
+Version change: 2.0.0 → 3.0.0
+Modified principles: III. One Real Data Path — Go becomes the single business runtime after verification; independent inference services remain Python or external
 Added sections: none
 Removed sections: none
 Follow-up TODOs: none
@@ -25,10 +25,11 @@ request. Tests MUST cover access from another team and a user with insufficient 
 
 ### III. One Real Data Path
 
-Production workflows MUST persist metadata and uploaded contents using the Python product
-service. Use real document parsing, vectorization, retrieval and reranking.
-The Python product runtime owns the workspace workflow end to end. Prior Go
-source and its data are preserved for reference and must not be dependencies of the Python runtime.
+Production workflows MUST converge to a Go business application using existing RAGFlow Go modules.
+Independent Embedding and Rerank services MUST retain their contracts and model behavior.
+The existing Python application and data MUST remain available until all migration acceptance
+criteria pass against isolated data, and the production cutover MUST preserve existing data.
+All reused capabilities MUST be scoped to the authorized team and knowledge libraries.
 
 ### IV. Explainable Retrieval and Quality
 
@@ -47,9 +48,9 @@ failed checks, and incomplete requirements.
 
 ## Technical Constraints
 
-- The confirmed five-page knowledge-recall product runs on a standalone Python server. Existing RAGFlow Go source is retained outside the product runtime.
+- KBase uses Go business services, the existing Web workspace and independently deployed inference services.
 - The frontend uses React, TypeScript, the existing UI components and semantic theme tokens.
-- The Python product owns its metadata, file storage, ingestion queue, vector index and model lifecycle. Configured external model providers may be used.
+- Business services own team metadata, storage, ingestion, retrieval and evaluation. Model inference remains independently deployable.
 - No private credentials, generated binaries, model caches, or uploaded user files may be committed.
 
 ## Development Workflow
@@ -57,7 +58,7 @@ failed checks, and incomplete requirements.
 1. Specify testable behavior and assumptions from confirmed UI and stated goals.
 2. Plan with concrete owning code paths, authorization, data ownership and interface contracts.
 3. Break work into independently verifiable tasks and track actual completion.
-4. Implement and validate Python and frontend paths using the feature test commands.
+4. Implement and validate Go, independent model services and frontend paths using the feature test commands.
 5. Record live verification separately from tests requiring unavailable runtime infrastructure.
 
 ## Governance
@@ -68,4 +69,4 @@ review of affected specifications and plans. Major versions change governing com
 minor versions add material guidance, and patch versions clarify existing commitments.
 Compliance is checked during plan review, implementation, and validation.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-18
+**Version**: 3.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-20

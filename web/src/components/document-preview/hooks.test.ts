@@ -35,9 +35,6 @@ jest.mock('xlsx', () => ({ read: jest.fn(), write: jest.fn() }));
 jest.mock('@/hooks/route-hook', () => ({
   useGetKnowledgeSearchParams: () => ({}),
 }));
-jest.mock('@/pages/dataflow-result/hooks', () => ({
-  useGetPipelineResultSearchParams: () => ({}),
-}));
 jest.mock('@/utils/api', () => ({
   default: {},
   restAPIv1: '',
@@ -291,7 +288,7 @@ describe('useFetchExcel', () => {
     });
     const raf = jest
       .spyOn(window, 'requestAnimationFrame')
-      .mockImplementation((fn) => {
+      .mockImplementation((fn: FrameRequestCallback) => {
         fn(0);
         return 1;
       });

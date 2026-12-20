@@ -46,6 +46,7 @@ typedef struct FS_RECTF_ {
 
 enum {
     VECTOR_PAGEOBJ_PATH = 2,
+    VECTOR_PAGEOBJ_IMAGE = 3,
     VECTOR_PAGEOBJ_FORM = 5,
 
     VECTOR_SEGMENT_LINETO   = 0,
@@ -615,4 +616,69 @@ func extractPathObject(obj C.FPDF_PAGEOBJECT, parent pdfAffine, xf displayTransf
 		StrokeWidth:    strokeWidth,
 		Segments:       segments,
 	}, true
+}
+
+// ImageRegion describes an embedded PDF image in top-left page coordinates.
+type ImageRegion struct{ X0, Y0, X1, Y1 float64 }
+
+// ExtractPageImageRegions returns visible image-object bounds, including images
+// in nested Form XObjects. The existing PDFium synchronization and display
+// transformation keep rotation and crop-box handling consistent.
+func (d *Document) ExtractPageImageRegions(pageIdx int) ([]ImageRegion, error) {
+	var out []ImageRegion
+	var err error
+	pdfsync.With(func() {
+		if d.handle == nil {
+			err = errors.New("pdfium: document is closed")
+			return
+		}
+		page := C.FPDF_LoadPage(d.handle, C.int(pageIdx))
+		if page == nil {
+			err = fmt.Errorf("pdfium: FPDF_LoadPage(%d) returned nil", pageIdx)
+			return
+		}
+		defer C.FPDF_ClosePage(page)
+		xf := readDisplayTransform(page)
+		for i := 0; i < int(C.FPDFPage_CountObjects(page)); i++ {
+			collectImageRegions(C.FPDFPage_GetObject(page, C.int(i)), identityPDFAffine(), xf, 0, &out)
+		}
+	})
+	return out, err
+}
+
+func collectImageRegions(obj C.FPDF_PAGEOBJECT, parent pdfAffine, xf displayTransform, depth int, out *[]ImageRegion) {
+	if obj == nil || depth > 16 || len(*out) >= 1024 {
+		return
+	}
+	switch int(C.FPDFPageObj_GetType(obj)) {
+	case C.VECTOR_PAGEOBJ_FORM:
+		transform := parent.compose(readObjectMatrix(obj))
+		for i := 0; i < int(C.FPDFFormObj_CountObjects(obj)); i++ {
+			collectImageRegions(C.FPDFFormObj_GetObject(obj, C.ulong(i)), transform, xf, depth+1, out)
+		}
+	case C.VECTOR_PAGEOBJ_IMAGE:
+		var left, bottom, right, top C.float
+		if C.FPDFPageObj_GetBounds(obj, &left, &bottom, &right, &top) == 0 {
+			return
+		}
+		corners := [4][2]float64{{float64(left), float64(bottom)}, {float64(right), float64(bottom)}, {float64(right), float64(top)}, {float64(left), float64(top)}}
+		x, y := parent.apply(corners[0][0], corners[0][1])
+		initial := xf.point(x, y)
+		r := ImageRegion{initial.X, initial.Y, initial.X, initial.Y}
+		for _, corner := range corners[1:] {
+			x, y = parent.apply(corner[0], corner[1])
+			p := xf.point(x, y)
+			r.X0 = math.Min(r.X0, p.X)
+			r.Y0 = math.Min(r.Y0, p.Y)
+			r.X1 = math.Max(r.X1, p.X)
+			r.Y1 = math.Max(r.Y1, p.Y)
+		}
+		r.X0 = math.Max(0, r.X0)
+		r.Y0 = math.Max(0, r.Y0)
+		r.X1 = math.Min(xf.width, r.X1)
+		r.Y1 = math.Min(xf.height, r.Y1)
+		if r.X1-r.X0 > 1 && r.Y1-r.Y0 > 1 {
+			*out = append(*out, r)
+		}
+	}
 }

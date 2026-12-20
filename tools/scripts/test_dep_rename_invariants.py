@@ -14,10 +14,9 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-SEP_TESTS = os.path.join(REPO_ROOT, ".github", "workflows", "sep-tests.yml")
+BUILD_SCRIPT = os.path.join(REPO_ROOT, "build.sh")
 DOCKERIGNORE = os.path.join(REPO_ROOT, ".dockerignore")
 DOCKERFILE = os.path.join(REPO_ROOT, "Dockerfile")
-DOCKERFILE_BASE = os.path.join(REPO_ROOT, "Dockerfile_base")
 
 # The bare, wrong forms that the over-broad rename introduced.
 BARE_OPT_DEPS = "/opt/deps"  # must stay /opt/ragflow_deps (CI install path)
@@ -33,19 +32,10 @@ def _read(path):
         return f.read()
 
 
-def test_sep_tests_keeps_opt_ragflow_deps_path():
-    text = _read(SEP_TESTS)
-    # The CI install path must NOT have been renamed to /opt/deps.
-    assert BARE_OPT_DEPS not in text, f"{SEP_TESTS} still references '{BARE_OPT_DEPS}'; the CI install path must remain '{KEPT_OPT_DEPS}' (intentional rename exception)."
-    # The retained path must actually be present as the cl100k source.
-    assert KEPT_OPT_DEPS in text, f"{SEP_TESTS} is missing '{KEPT_OPT_DEPS}'; the CI cl100k source was lost."
-
-
-def test_sep_tests_keeps_ragflow_deps_image_tag():
-    text = _read(SEP_TESTS)
-    # Comments/echo strings must reference the real tag, not the bare wrong one.
-    assert BARE_IMAGE_TAG not in text, f"{SEP_TESTS} still references bare '{BARE_IMAGE_TAG}'; the published image tag is '{KEPT_IMAGE_TAG}'."
-    assert KEPT_IMAGE_TAG in text, f"{SEP_TESTS} is missing '{KEPT_IMAGE_TAG}'; the image tag reference was lost."
+def test_build_keeps_opt_ragflow_deps_path():
+    text = _read(BUILD_SCRIPT)
+    assert BARE_OPT_DEPS not in text
+    assert KEPT_OPT_DEPS in text
 
 
 def test_dockerignore_keeps_ragflow_deps_image_tag():
@@ -55,7 +45,7 @@ def test_dockerignore_keeps_ragflow_deps_image_tag():
 
 
 def test_dockerfiles_keep_ragflow_deps_image_tag():
-    for path in (DOCKERFILE, DOCKERFILE_BASE):
+    for path in (DOCKERFILE,):
         text = _read(path)
         # Error-message echo strings must reference the real tag, not the bare wrong one.
         assert BARE_IMAGE_TAG not in text, f"{path} still references bare '{BARE_IMAGE_TAG}'; the published image tag is '{KEPT_IMAGE_TAG}'."
@@ -65,8 +55,7 @@ def test_dockerfiles_keep_ragflow_deps_image_tag():
 
 def main():
     tests = [
-        test_sep_tests_keeps_opt_ragflow_deps_path,
-        test_sep_tests_keeps_ragflow_deps_image_tag,
+        test_build_keeps_opt_ragflow_deps_path,
         test_dockerignore_keeps_ragflow_deps_image_tag,
         test_dockerfiles_keep_ragflow_deps_image_tag,
     ]

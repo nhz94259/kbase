@@ -21,7 +21,7 @@
 # Root of the version-keyed native static-lib user cache
 # (~/ragflow-native-libs by default). Overridable via RAGFLOW_NATIVE_LIBS_DIR so
 # CI can mount the cache at a fixed host path (e.g. a RUNNER_WORKSPACE_PREFIX
-# bind mount) instead of the build user's $HOME — see sep-tests.yml Slice 3. An
+# bind mount) instead of the build user's $HOME — see the KBase build context. An
 # EMPTY override falls back to the $HOME default (the ${VAR:-default} expansion),
 # so a half-configured runner never resolves to an empty cache root. Echoes the
 # resolved path and returns 0.

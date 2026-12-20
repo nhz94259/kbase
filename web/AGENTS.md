@@ -41,9 +41,9 @@ When tests are grouped in a dedicated directory, that directory is always named 
 
 ### Backend Conventions
 
-The confirmed knowledge recall product uses the **Python** API with the explicit `workspace` Vite mode (`npm run dev:workspace` / `npm run build:workspace`). Its route entry is `src/routes.workspace.tsx`; the dev server proxies `/api` to port 9380, and the built UI can be served directly by FastAPI. The preserved upstream routes target the Go API. There is no runtime backend detection.
+KBase uses the Go application API and a single Vite workspace route table at `src/routes.workspace.tsx`. The default dev/build commands and `dev:workspace` / `build:workspace` serve the same product. The dev server proxies `/api` to port 9380. The production Go application serves `web/dist-workspace`.
 
-Do not reintroduce backend-variant primitives or detection helpers (e.g. a `useIsGoBackend` hook, `pickByBackend`, `<BackendVariant>`, or an `/api/v1/language` probe) or per-backend feature variants. The workspace mode selects the approved product route table at build time.
+Preserve the approved workspace UI and persisted API contracts. All team/library access checks are enforced by the Go backend.
 
 ### Enterprise Overlays
 

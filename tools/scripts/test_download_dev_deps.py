@@ -1285,31 +1285,12 @@ def test_native_libs_dir_empty_override_falls_back():
     assert res.stdout.strip() == "/home/alice/ragflow-native-libs"
 
 
-SEP_TESTS_YML = os.path.join(native.REPO_ROOT, ".github", "workflows", "sep-tests.yml")
-
-
-def test_sep_tests_passes_native_libs_cache_to_image_builds():
-    # Go builds use the runner's cache directly. Both integration images
-    # pass it into Docker as the named native-libs context.
-    assert os.path.isfile(SEP_TESTS_YML), f"sep-tests.yml not found at {SEP_TESTS_YML}"
-    with open(SEP_TESTS_YML, encoding="utf-8") as f:
-        content = f.read()
-    # YAML must still parse (guards against a malformed edit); skip when pyyaml
-    # is unavailable in the test env (the CI runner has it).
-    try:
-        import yaml
-
-        yaml.safe_load(content)
-    except ImportError:
-        pass
-    assert "RAGFLOW_NATIVE_LIBS_DIR:" in content
-    assert content.count('--build-context "native-libs=${NATIVE_LIBS_DIR}"') == 2
-    assert content.count("--build-arg NATIVE_LIBS_REQUIRED=1") == 2
-    assert "native-lib cache not mounted" in content
+def test_kbase_image_accepts_native_libs_cache():
     with open(os.path.join(native.REPO_ROOT, "Dockerfile"), encoding="utf-8") as f:
         dockerfile = f.read()
     assert "from=native-libs,target=/ragflow/.native-libs,rw" in dockerfile
     assert "export RAGFLOW_NATIVE_LIBS_DIR=/ragflow/.native-libs" in dockerfile
+    assert "NATIVE_LIBS_REQUIRED" in dockerfile
 
 
 # ── downloader root resolution must honour RAGFLOW_NATIVE_LIBS_DIR (P1#2) ─────

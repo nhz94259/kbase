@@ -4,8 +4,6 @@ from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
 
-from fastapi import Request
-
 _SCHEMA_VERSION = 12
 
 _INDEXING_UPGRADE = (
@@ -316,10 +314,6 @@ class Database:
             raise
         finally:
             connection.close()
-
-
-def database_from_request(request: Request) -> Database:
-    return request.app.state.db
 
 
 def open_database(directory: str | Path, database_url: str | None = None):
