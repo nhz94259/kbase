@@ -46,7 +46,10 @@ var schemaV13SQL string
 //go:embed schema_v14.sql
 var schemaV14SQL string
 
-const schemaVersion = 14
+//go:embed schema_v15.sql
+var schemaV15SQL string
+
+const schemaVersion = 15
 
 func Open(ctx context.Context, url, dataDir string) (*App, error) {
 	if url == "" || dataDir == "" {
@@ -99,6 +102,15 @@ func Open(ctx context.Context, url, dataDir string) (*App, error) {
 		if version == 13 {
 			if _, err = tx.Exec(ctx, schemaV14SQL); err != nil {
 				return err
+			}
+			if _, err = tx.Exec(ctx, "UPDATE workspace_schema_version SET version=14"); err != nil {
+				return err
+			}
+			version = 14
+		}
+		if version == 14 {
+			if _, err = tx.Exec(ctx, schemaV15SQL); err != nil {
+				return fmt.Errorf("pgvector workspace migration (install the vector extension on PostgreSQL 16): %w", err)
 			}
 			if _, err = tx.Exec(ctx, "UPDATE workspace_schema_version SET version=$1", schemaVersion); err != nil {
 				return err

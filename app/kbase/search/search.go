@@ -3,7 +3,6 @@ package search
 
 import (
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -84,9 +83,147 @@ func Libraries(ctx context.Context, tx pgx.Tx, user, team string, ids []string) 
 	return rows, nil
 }
 
-func readRows(ctx context.Context, tx pgx.Tx, ids []string) ([]core.Row, error) {
-	return core.Rows(ctx, tx, `SELECT c.id,c.document_id,c.content,c.page,c.positions,c.image_refs,c.embedding,c.embedding_dim,c.embedding_model,COALESCE(d.published_name,d.name) AS document_name,d.library_id,l.name AS library_name FROM chunks c JOIN documents d ON d.id=c.document_id JOIN libraries l ON l.id=d.library_id WHERE d.published_revision IS NOT NULL AND d.library_id=ANY($1) ORDER BY l.id,d.id,c.ordinal,c.id`, ids)
+type recallScope struct {
+	libraries []string
+	documents []string
 }
+
+// All dense and lexical input is restricted at the database boundary, including
+// MCP's optional document filter. Both lists are derived from authorized IDs.
+const publishedScope = ` FROM chunks c JOIN documents d ON d.id=c.document_id JOIN libraries l ON l.id=d.library_id
+	WHERE d.published_revision IS NOT NULL AND d.library_id=ANY($1::text[])
+	AND ($2::text[] IS NULL OR d.id=ANY($2::text[]))`
+
+func readRows(ctx context.Context, tx pgx.Tx, scope *recallScope, vector []float32, model string) ([]core.Row, error) {
+	return core.Rows(ctx, tx, `SELECT c.id,c.document_id,c.content,c.page,c.positions,c.image_refs,c.embedding_dim,c.embedding_model,
+		COALESCE(d.published_name,d.name) AS document_name,d.library_id,l.name AS library_name,
+		CASE WHEN c.embedding_model=$4 AND c.embedding_dim=$5 THEN -(c.embedding <#> $3::real[]::vector) END AS dense_score,
+		vector_norm(c.embedding) AS vector_norm`+publishedScope+` ORDER BY l.id,d.id,c.ordinal,c.id`,
+		scope.libraries, scope.documents, vector, model, len(vector))
+}
+
+// refinedDense uses pgvector's exact inner product to narrow the corpus, and
+// re-scores candidates whose error intervals may cross the Top 50 cutoff using
+// the original Go float32 accumulation. Stable ties and candidate IDs match the
+// previous implementation even for nearly identical vectors.
+func refinedDense(ctx context.Context, tx pgx.Tx, scope *recallScope, rows []core.Row, vector []float32, model string) ([]float32, error) {
+	var squaredNorm float64
+	for _, v := range vector {
+		squaredNorm += float64(v) * float64(v)
+	}
+	queryNorm := math.Sqrt(squaredNorm)
+	scores := make([]float64, len(rows))
+	bounds := make([]float64, len(rows))
+	for i, row := range rows {
+		if row["embedding_model"] != model {
+			return nil, core.Fail(409, "所选文档使用了不同的向量模型，请重新解析后再进行评测")
+		}
+		dim, err := integer(row["embedding_dim"])
+		if err != nil || dim != len(vector) {
+			return nil, core.Fail(409, "索引向量与当前模型不兼容，请重新解析文档")
+		}
+		score, ok := row["dense_score"].(float64)
+		norm, validNorm := row["vector_norm"].(float64)
+		if !ok || !validNorm || math.IsNaN(score) || math.IsInf(score, 0) || math.IsNaN(norm) || math.IsInf(norm, 0) {
+			return nil, core.Fail(409, "索引中存在无效向量，请重新解析文档")
+		}
+		scores[i] = score
+		// For float32 multiplication and sequential accumulation the difference
+		// between either result and the true inner product is bounded by a
+		// small multiple of dimension * unit-roundoff * ||q|| * ||v||.
+		// The factor of eight conservatively covers both implementations.
+		bounds[i] = 8 * float64(dim) * math.Ldexp(1, -24) * queryNorm * norm
+	}
+	shortlist := algorithms.DenseShortlist(scores, bounds)
+	dense := make([]float32, len(rows))
+	for i := range dense {
+		dense[i] = float32(math.Inf(-1))
+	}
+	if len(shortlist) == 0 {
+		return dense, nil
+	}
+	ids := make([]string, 0, len(shortlist))
+	indexes := make(map[string]int, len(shortlist))
+	for _, i := range shortlist {
+		id := rows[i]["id"].(string)
+		ids = append(ids, id)
+		indexes[id] = i
+	}
+	result, err := tx.Query(ctx, "SELECT c.id,c.embedding::real[]"+publishedScope+" AND c.id=ANY($3::text[])", scope.libraries, scope.documents, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer result.Close()
+	for result.Next() {
+		var id string
+		var embedding []float32
+		if err = result.Scan(&id, &embedding); err != nil {
+			return nil, err
+		}
+		i, ok := indexes[id]
+		if !ok {
+			return nil, fmt.Errorf("unexpected pgvector candidate")
+		}
+		dense[i], err = algorithms.Dot(vector, embedding)
+		if err != nil {
+			return nil, core.Fail(409, "索引向量与当前模型不兼容，请重新解析文档")
+		}
+		delete(indexes, id)
+	}
+	if err = result.Err(); err != nil {
+		return nil, err
+	}
+	if len(indexes) != 0 {
+		return nil, fmt.Errorf("incomplete pgvector shortlist")
+	}
+	return dense, nil
+}
+
+// Do not hold a database transaction during either model call. Authorization
+// and index compatibility are checked before embedding, then the corpus,
+// pgvector scores and refined candidates share one repeatable-read snapshot.
+func (s *Service) retrieve(ctx context.Context, q string, scope *recallScope, top int, authorize func(pgx.Tx) error) ([]Hit, error) {
+	var count, mismatches int
+	err := s.App.Tx(ctx, false, func(tx pgx.Tx) error {
+		if err := authorize(tx); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, "SELECT COUNT(*),COUNT(*) FILTER (WHERE c.embedding_model<>$3)"+publishedScope,
+			scope.libraries, scope.documents, s.EmbeddingModel).Scan(&count, &mismatches)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if mismatches != 0 {
+		return nil, core.Fail(409, "所选文档使用了不同的向量模型，请重新解析后再进行评测")
+	}
+	if count == 0 {
+		return []Hit{}, nil
+	}
+	vector, err := algorithms.QueryVector(ctx, s.Models, q)
+	if err != nil {
+		return nil, core.Fail(503, "模型或索引不可用: "+err.Error())
+	}
+	var rows []core.Row
+	var dense []float32
+	err = s.App.Tx(ctx, false, func(tx pgx.Tx) error {
+		if err := authorize(tx); err != nil {
+			return err
+		}
+		var err error
+		rows, err = readRows(ctx, tx, scope, vector, s.EmbeddingModel)
+		if err != nil {
+			return err
+		}
+		dense, err = refinedDense(ctx, tx, scope, rows, vector, s.EmbeddingModel)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.rankRows(ctx, q, rows, dense, top)
+}
+
 func integer(value any) (int, error) {
 	switch v := value.(type) {
 	case int16:
@@ -100,29 +237,12 @@ func integer(value any) (int, error) {
 	}
 	return 0, fmt.Errorf("expected integer, received %T", value)
 }
-func (s *Service) Retrieve(ctx context.Context, q string, rows []core.Row, top int) ([]Hit, error) {
-	embeddings := make([][]float32, len(rows))
+func (s *Service) rankRows(ctx context.Context, q string, rows []core.Row, dense []float32, top int) ([]Hit, error) {
 	texts := make([]string, len(rows))
 	for i, row := range rows {
-		if row["embedding_model"] != s.EmbeddingModel {
-			return nil, core.Fail(409, "所选文档使用了不同的向量模型，请重新解析后再进行评测")
-		}
-		dim, err := integer(row["embedding_dim"])
-		raw, ok := row["embedding"].([]byte)
-		if err != nil || !ok || dim < 1 || len(raw) != 4*dim {
-			return nil, core.Fail(409, "索引向量与当前模型不兼容，请重新解析文档")
-		}
-		vector := make([]float32, dim)
-		for j := range vector {
-			vector[j] = math.Float32frombits(binary.LittleEndian.Uint32(raw[j*4 : j*4+4]))
-			if math.IsNaN(float64(vector[j])) || math.IsInf(float64(vector[j]), 0) {
-				return nil, core.Fail(409, "索引中存在无效向量，请重新解析文档")
-			}
-		}
-		embeddings[i] = vector
 		texts[i] = row["content"].(string)
 	}
-	ranked, err := algorithms.Rank(ctx, s.Models, q, embeddings, texts, top)
+	ranked, err := algorithms.RankDense(ctx, s.Models, q, dense, texts, top)
 	if err != nil {
 		return nil, core.Fail(503, "模型或索引不可用: "+err.Error())
 	}
@@ -180,23 +300,26 @@ func (s *Service) ForUser(ctx context.Context, user, team string, body Query) (s
 	if err != nil {
 		return "", nil, nil, err
 	}
-	var libraries, rows []core.Row
-	err = s.App.Tx(ctx, false, func(tx pgx.Tx) error {
+	scope := &recallScope{libraries: body.DatasetIDs}
+	var libraries []core.Row
+	authorize := func(tx pgx.Tx) error {
 		if _, err := core.RequireTeamAccess(ctx, tx, user, team); err != nil {
 			return err
 		}
 		var err error
 		libraries, err = Libraries(ctx, tx, user, team, body.DatasetIDs)
-		if err != nil {
-			return err
-		}
-		rows, err = readRows(ctx, tx, body.DatasetIDs)
 		return err
-	})
+	}
+	hits, err := s.retrieve(ctx, q, scope, top, authorize)
 	if err != nil {
 		return "", nil, nil, err
 	}
-	hits, err := s.Retrieve(ctx, q, rows, top)
+	err = s.App.Tx(ctx, false, func(tx pgx.Tx) error {
+		if err := authorize(tx); err != nil {
+			return err
+		}
+		return VisibleHits(ctx, tx, scope.libraries, hits)
+	})
 	return q, libraries, hits, err
 }
 
@@ -204,14 +327,18 @@ func (s *Service) ForUser(ctx context.Context, user, team string, body Query) (s
 // Recheck the hash on each call and before results leave the server.
 func (s *Service) ForToken(ctx context.Context, hash, team, library, query string, top int, documentIDs []string) (core.Row, []Hit, error) {
 	var metadata core.Row
-	var rows []core.Row
-	err := s.App.Tx(ctx, false, func(tx pgx.Tx) error {
+	scope := &recallScope{}
+	if len(documentIDs) > 0 {
+		scope.documents = documentIDs
+	}
+	authorize := func(tx pgx.Tx) error {
 		var err error
 		metadata, err = core.RequireLibraryToken(ctx, tx, hash, team, library)
 		if err != nil {
 			return err
 		}
 		library = metadata["id"].(string)
+		scope.libraries = []string{library}
 		if len(documentIDs) > 0 {
 			var count int
 			if err = tx.QueryRow(ctx, "SELECT COUNT(*) FROM documents WHERE id=ANY($1) AND library_id=$2", documentIDs, library).Scan(&count); err != nil {
@@ -221,34 +348,17 @@ func (s *Service) ForToken(ctx context.Context, hash, team, library, query strin
 				return core.Fail(403, "无权访问所选文档")
 			}
 		}
-		rows, err = readRows(ctx, tx, []string{library})
-		if err == nil && len(documentIDs) > 0 {
-			allowed := make(map[string]bool, len(documentIDs))
-			for _, id := range documentIDs {
-				allowed[id] = true
-			}
-			selected := make([]core.Row, 0, len(rows))
-			for _, row := range rows {
-				if allowed[row["document_id"].(string)] {
-					selected = append(selected, row)
-				}
-			}
-			rows = selected
-		}
-		return err
-	})
-	if err != nil {
-		return nil, nil, err
+		return nil
 	}
-	hits, err := s.Retrieve(ctx, query, rows, top)
+	hits, err := s.retrieve(ctx, query, scope, top, authorize)
 	if err != nil {
 		return nil, nil, err
 	}
 	err = s.App.Tx(ctx, false, func(tx pgx.Tx) error {
-		if _, err := core.RequireLibraryToken(ctx, tx, hash, team, library); err != nil {
+		if err := authorize(tx); err != nil {
 			return err
 		}
-		return VisibleHits(ctx, tx, []string{library}, hits)
+		return VisibleHits(ctx, tx, scope.libraries, hits)
 	})
 	if err != nil {
 		return nil, nil, err

@@ -29,3 +29,9 @@ Apple M1 Pro、10 核、16 GiB，单机真实 PostgreSQL、Nginx、1/2/4 应用�
 - [真实压测命令和脚本](../../app/benchmarks/README.md)
 
 这些数值对应本机实际模型与 78 文档固定查询集合，负载每场景为 20–24 条查询、测试一次，不能直接推算大索引或 GPU 生产容量。目标环境需要独立设置 SLA、模型预算和长时间压力矩阵。
+
+## pgvector 千篇文档开放环验收
+
+`app/benchmarks/pgvector_load.py` 使用真实 HTTP 上传、实际模型发布以及外部单库 Token Query。主库 1,000 篇，另一个文库保留 10 篇相同文本用于隔离验证。先 `prepare`，全部发布后执行 `quality` 与 `load --qps 10 --duration 30`。压测在指定时间按固定到达率发送不同查询，统计成功吞吐、错误、调度滞后与延时；存在召回错误时返回非零状态并保留报告。凭据环境变量及私有 Token 文件不进入 Git。
+
+候选阶段可用 `bash build.sh --test-manual ./app/kbase/search -run TestPGVectorCandidate10QPS` 测量，提前使用真实模型生成查询向量，同历史 Go 精确候选及 RRF 比较，计时不包含模型 RPC。候选阶段需设置隔离环境的数据库、数据目录、内部模型服务 URL 和 Token，并设置 `KBASE_VECTOR_FIXTURE` 指向 prepare 生成的私有 fixture 文件。参见 [pgvector 规格](../../specs/013-pgvector-recall/spec.md) 和 [实测验收](../../specs/013-pgvector-recall/acceptance.md)。

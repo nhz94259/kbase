@@ -39,15 +39,29 @@ def migrate(source_path, target: PostgresDatabase):
         with target.transaction(write=True) as dest:
             if any(dest.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() for table in TABLES):
                 raise ValueError("Target workspace must be empty")
+            version = dest.execute("SELECT version FROM workspace_schema_version").fetchone()[0]
             existing = {row[0] for row in source.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             for table in TABLES:
                 if table not in existing:
                     continue
                 cursor = source.execute(f"SELECT * FROM {table}")
                 cols = [column[0] for column in cursor.description]
-                sql = f"INSERT INTO {table} ({','.join(cols)}) VALUES ({','.join('?' for _ in cols)})"
+                values = ["?"] * len(cols)
+                vector_column = None
+                if table == "chunks" and version >= 15:
+                    vector_column = cols.index("embedding")
+                    dimension_column = cols.index("embedding_dim")
+                    values[vector_column] = "kbase_vector_from_bytes(?,?)"
+                sql = f"INSERT INTO {table} ({','.join(cols)}) VALUES ({','.join(values)})"
                 count = 0
                 while rows := cursor.fetchmany(500):
+                    if vector_column is not None:
+                        # Bind the original dimension twice: once for the exact
+                        # byte conversion and once for the existing metadata.
+                        rows = [
+                            row[:vector_column + 1] + (row[dimension_column],) + row[vector_column + 1:]
+                            for row in rows
+                        ]
                     dest.executemany(sql, rows)
                     count += len(rows)
                 counts[table] = count

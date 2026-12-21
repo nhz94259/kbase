@@ -69,6 +69,9 @@ func indexTaskDatabase(t *testing.T) *core.App {
 	exec("INSERT INTO library_members(library_id,user_id,role) VALUES('a','viewer','reader')")
 	exec("INSERT INTO documents(id,library_id,name,size,source_path,sha256,created_at,updated_at) VALUES('old','a','Legacy.md',1,'old','old',$1,$1)", core.Now())
 	// Recreate the precise v12 layout in this disposable database and verify upgrade preserves the preexisting row.
+	exec("ALTER TABLE chunks DROP CONSTRAINT chunks_embedding_dimension_check")
+	exec("ALTER TABLE chunks ALTER COLUMN embedding TYPE BYTEA USING NULL::bytea")
+	exec("DROP FUNCTION kbase_vector_from_bytes(bytea, integer)")
 	exec("DROP TRIGGER document_revision_snapshot ON documents")
 	exec("DROP FUNCTION capture_document_revision()")
 	exec("DROP TABLE document_revisions")
@@ -80,7 +83,7 @@ func indexTaskDatabase(t *testing.T) *core.App {
 		t.Fatal(err)
 	}
 	var version int
-	if err = app.Pool.QueryRow(ctx, "SELECT version FROM workspace_schema_version").Scan(&version); err != nil || version != 14 {
+	if err = app.Pool.QueryRow(ctx, "SELECT version FROM workspace_schema_version").Scan(&version); err != nil || version != 15 {
 		t.Fatalf("migration version=%d err=%v", version, err)
 	}
 	var actor *string

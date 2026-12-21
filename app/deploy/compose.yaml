@@ -47,7 +47,7 @@ x-service: &service
     - models:/models
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.1-pg16
     restart: unless-stopped
     environment:
       POSTGRES_USER: kbase

@@ -4,10 +4,8 @@ package compile
 
 import (
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -136,24 +134,27 @@ func (s *Service) run(r *core.Request) (any, error) {
 			return core.Fail(409, "文档尚未发布索引")
 		}
 		revision = int(row["published_revision"].(int32))
-		rows, err := core.Rows(ctx, tx, "SELECT id,content,embedding,embedding_dim,embedding_model FROM chunks WHERE document_id=$1 ORDER BY ordinal", body.DocumentID)
+		rows, err := tx.Query(ctx, "SELECT id,content,embedding::real[],embedding_dim,embedding_model FROM chunks WHERE document_id=$1 ORDER BY ordinal", body.DocumentID)
 		if err != nil {
 			return err
 		}
-		for _, row := range rows {
-			if row["embedding_model"] != s.Models.EmbeddingModel {
+		defer rows.Close()
+		for rows.Next() {
+			var id, content, model string
+			var vector []float32
+			if err = rows.Scan(&id, &content, &vector, &dim, &model); err != nil {
+				return err
+			}
+			if model != s.Models.EmbeddingModel {
 				return core.Fail(409, "请先重新向量化文档")
 			}
-			data := row["embedding"].([]byte)
-			dim = int(row["embedding_dim"].(int32))
-			if len(data) != dim*4 {
+			if len(vector) != dim {
 				return core.Fail(409, "向量维度不正确")
 			}
-			vector := make([]float32, dim)
-			for i := range vector {
-				vector[i] = math.Float32frombits(binary.LittleEndian.Uint32(data[i*4:]))
-			}
-			chunks = append(chunks, common.Chunk{ID: row["id"].(string), Text: row["content"].(string), Content: row["content"].(string), Vector: vector})
+			chunks = append(chunks, common.Chunk{ID: id, Text: content, Content: content, Vector: vector})
+		}
+		if err = rows.Err(); err != nil {
+			return err
 		}
 		if len(chunks) == 0 {
 			return core.Fail(409, "文档没有可编译内容")

@@ -134,14 +134,9 @@ func finite(x float32) bool {
 	return !math.IsNaN(float64(x)) && !math.IsInf(float64(x), 0)
 }
 
-// Rank takes passages in the original database order and preserves stable ties.
-func Rank(ctx context.Context, model Model, query string, embeddings [][]float32, texts []string, topK int) ([]Ranked, error) {
-	if len(embeddings) != len(texts) || topK < 1 || topK > CandidateLimit {
-		return nil, errors.New("invalid passage count or result limit")
-	}
-	if len(texts) == 0 {
-		return []Ranked{}, nil
-	}
+// QueryVector obtains the same finite query representation for both database
+// and in-memory ranking callers.
+func QueryVector(ctx context.Context, model Model, query string) ([]float32, error) {
 	vector, err := model.EmbedQuery(ctx, query)
 	if err != nil {
 		return nil, err
@@ -154,21 +149,87 @@ func Rank(ctx context.Context, model Model, query string, embeddings [][]float32
 			return nil, errors.New("invalid query vector")
 		}
 	}
+	return vector, nil
+}
+
+// Dot preserves the historical float32 accumulation order.
+func Dot(vector, embedding []float32) (float32, error) {
+	if len(embedding) != len(vector) {
+		return 0, errors.New("index vector dimension mismatch")
+	}
+	var dot float32
+	for j, value := range embedding {
+		if !finite(value) {
+			return 0, errors.New("invalid index vector")
+		}
+		dot += value * vector[j]
+	}
+	return dot, nil
+}
+
+// DenseShortlist retains all candidates that could cross the top-k boundary
+// under the supplied conservative floating-point error bounds.
+func DenseShortlist(scores, bounds []float64) []int {
+	if len(scores) <= CandidateLimit {
+		indexes := make([]int, len(scores))
+		for i := range indexes {
+			indexes[i] = i
+		}
+		return indexes
+	}
+	lower := make([]float64, len(scores))
+	for i := range scores {
+		lower[i] = scores[i] - bounds[i]
+	}
+	sort.Float64s(lower)
+	cutoff := lower[len(lower)-CandidateLimit]
+	indexes := make([]int, 0, CandidateLimit)
+	for i, score := range scores {
+		if score+bounds[i] >= cutoff {
+			indexes = append(indexes, i)
+		}
+	}
+	return indexes
+}
+
+// Rank takes passages in the original database order and preserves stable ties.
+func Rank(ctx context.Context, model Model, query string, embeddings [][]float32, texts []string, topK int) ([]Ranked, error) {
+	if len(embeddings) != len(texts) || topK < 1 || topK > CandidateLimit {
+		return nil, errors.New("invalid passage count or result limit")
+	}
+	if len(texts) == 0 {
+		return []Ranked{}, nil
+	}
+	vector, err := QueryVector(ctx, model, query)
+	if err != nil {
+		return nil, err
+	}
 	dense := make([]float32, len(texts))
 	for i, embedding := range embeddings {
-		if len(embedding) != len(vector) {
-			return nil, errors.New("index vector dimension mismatch")
+		dense[i], err = Dot(vector, embedding)
+		if err != nil {
+			return nil, err
 		}
-		var dot float32
-		for j, value := range embedding {
-			if !finite(value) {
-				return nil, errors.New("invalid index vector")
-			}
-			dot += value * vector[j]
-		}
-		dense[i] = dot
 	}
-	order := fuse(candidates(dense, CandidateLimit, false), candidates(bm25(query, texts), CandidateLimit, true))
+	return RankDense(ctx, model, query, dense, texts, topK)
+}
+
+// HybridCandidates applies the original lexical and dense Top 50 candidate
+// selection and RRF. Both score arrays follow the same document order.
+func HybridCandidates(query string, dense []float32, texts []string) []int {
+	return fuse(candidates(dense, CandidateLimit, false), candidates(bm25(query, texts), CandidateLimit, true))
+}
+
+// RankDense applies the unchanged BM25, stable candidate selection, RRF and
+// reranker to dense scores aligned with the original corpus order.
+func RankDense(ctx context.Context, model Model, query string, dense []float32, texts []string, topK int) ([]Ranked, error) {
+	if len(dense) != len(texts) || topK < 1 || topK > CandidateLimit {
+		return nil, errors.New("invalid passage count or result limit")
+	}
+	if len(texts) == 0 {
+		return []Ranked{}, nil
+	}
+	order := HybridCandidates(query, dense, texts)
 	passages := make([]string, len(order))
 	for i, index := range order {
 		passages[i] = texts[index]

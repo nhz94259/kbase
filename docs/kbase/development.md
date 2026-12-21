@@ -9,7 +9,7 @@ bash build.sh --kbase
 bin/kbase_server -listen 127.0.0.1:9380 -workers 1
 ```
 
-访问 [KBase](http://127.0.0.1:9380/knowledge-workspace)。首次安装可使用 `-init-admin`，现有 PostgreSQL v12/v13 数据库在服务启动时自动升级至 v14，保留账号、原文与索引，记录实际文档修订、内容更新人、更新时间和索引发布标记。已有文档从迁移时的当前修订开始保留历史。对话能力配置 `WORKSPACE_CHAT_URL`、`WORKSPACE_CHAT_MODEL` 和可选密钥。可通过 `WORKSPACE_CHAT_MAX_TOKENS` 设置生成 Token 上限（默认 2048），通过 `WORKSPACE_CHAT_REASONING_EFFORT` 向支持该参数的模型指定推理深度（默认由模型服务决定）。
+访问 [KBase](http://127.0.0.1:9380/knowledge-workspace)。首次安装可使用 `-init-admin`，现有 PostgreSQL v12/v13/v14 数据库在服务启动时自动升级至 v15，保留账号、原文、文档修订与索引，将已发布向量的 float32 字节无损转换为 pgvector 原生向量。数据库须先提供 pgvector 扩展；既有历史文档从可确认的修订开始保留。对话能力配置 `WORKSPACE_CHAT_URL`、`WORKSPACE_CHAT_MODEL` 和可选密钥。可通过 `WORKSPACE_CHAT_MAX_TOKENS` 设置生成 Token 上限（默认 2048），通过 `WORKSPACE_CHAT_REASONING_EFFORT` 向支持该参数的模型指定推理深度（默认由模型服务决定）。
 
 ```bash
 bash build.sh --test ./app/kbase/...

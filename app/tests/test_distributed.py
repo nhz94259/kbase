@@ -106,16 +106,19 @@ def test_global_capacity_priority_expiry_and_pacing(cluster):
     pacer2.wait(2)
     assert time.monotonic() - start >= 0.025
 
-@pytest.mark.parametrize("workspace_version", [12, 13, 14])
+def upgrade_workspace(db, workspace_version):
+    if workspace_version >= 13:
+        migrations = Path(__file__).resolve().parents[1] / "kbase/core"
+        with db.transaction(write=True) as conn:
+            for version in range(13, workspace_version + 1):
+                conn.execute((migrations / f"schema_v{version}.sql").read_text())
+            conn.execute("UPDATE workspace_schema_version SET version=%s", (workspace_version,))
+
+
+@pytest.mark.parametrize("workspace_version", [12, 13, 14, 15])
 def test_internal_model_role_credentials_and_identity(cluster, workspace_version):
     root, url, db = cluster
-    if workspace_version >= 13:
-        migration = Path(__file__).resolve().parents[1] / "kbase/core/schema_v13.sql"
-        with db.transaction(write=True) as conn:
-            conn.execute(migration.read_text())
-            if workspace_version == 14:
-                conn.execute(migration.with_name("schema_v14.sql").read_text())
-            conn.execute("UPDATE workspace_schema_version SET version=%s", (workspace_version,))
+    upgrade_workspace(db, workspace_version)
 
     class Embedding:
         name = "test-model"
@@ -139,9 +142,11 @@ def test_internal_model_role_credentials_and_identity(cluster, workspace_version
         assert model.post("/internal/v1/rerank", headers=headers, json={**payload, "query": "a"}).status_code == 404
 
 
-def test_sqlite_to_postgres_preserves_bytes_and_ids(cluster, tmp_path):
+@pytest.mark.parametrize("workspace_version", [12, 15])
+def test_sqlite_to_postgres_preserves_bytes_and_ids(cluster, tmp_path, workspace_version):
     """Preserve the historical import regression without starting a Python business API."""
     _, _, target = cluster
+    upgrade_workspace(target, workspace_version)
     local = Database(tmp_path / "sqlite-source")
     vector = np.array([1, 0, 0], dtype=np.float32).tobytes()
     stamp = "2026-01-01T00:00:00Z"
@@ -155,7 +160,12 @@ def test_sqlite_to_postgres_preserves_bytes_and_ids(cluster, tmp_path):
     assert counts["documents"] == 1 and counts["chunks"] == 1
     with local.transaction() as source, target.transaction() as dest:
         original = source.execute("SELECT id,content,embedding FROM chunks").fetchone()
-        copied = dest.execute("SELECT id,content,embedding FROM chunks").fetchone()
-        assert tuple(copied) == tuple(original)
+        if workspace_version == 15:
+            copied = dest.execute("SELECT id,content,embedding::real[] FROM chunks").fetchone()
+            assert tuple(copied)[:2] == tuple(original)[:2]
+            assert np.array(copied[2], dtype=np.float32).tobytes() == original[2]
+        else:
+            copied = dest.execute("SELECT id,content,embedding FROM chunks").fetchone()
+            assert tuple(copied) == tuple(original)
     with pytest.raises(ValueError, match="empty"):
         migrate(local.path, target)

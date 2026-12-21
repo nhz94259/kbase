@@ -439,7 +439,7 @@ func (w *Worker) embedAndPublish(ctx context.Context, t *task, chunks []Chunk) e
 			if err != nil {
 				return err
 			}
-			_, err = tx.Exec(ctx, `INSERT INTO chunks(id,document_id,ordinal,content,page,positions,image_refs,embedding,embedding_dim,embedding_model) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, core.ID(), t.ID, i, chunks[i].Content, chunks[i].Page, string(positions), string(refs), row["vector"], row["dimension"], model)
+			_, err = tx.Exec(ctx, `INSERT INTO chunks(id,document_id,ordinal,content,page,positions,image_refs,embedding,embedding_dim,embedding_model) VALUES($1,$2,$3,$4,$5,$6,$7,kbase_vector_from_bytes($8,$9),$9,$10)`, core.ID(), t.ID, i, chunks[i].Content, chunks[i].Page, string(positions), string(refs), row["vector"], row["dimension"], model)
 			if err != nil {
 				return err
 			}
